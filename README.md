@@ -35,6 +35,7 @@ Door de vele datalekken en hacks liggen persoonsgegevens steeds vaker op straat.
 - HTML, CSS en JavaScript in aparte bestanden (`index.html`, `style.css`, `app.js`), zonder frameworks of externe libraries.
 - De bedrijvenlijst staat los in `bedrijven.js` (naam en website per bedrijf), zodat je makkelijk bedrijven toevoegt.
 - Gehost via GitHub Pages.
+- Tests in een echte browser: `npm install`, `npx playwright install chromium` en `npm test`. Alleen nodig als je aan de code werkt.
 
 ## Wat ik hiervan heb geleerd
 - Werken met Git en GitHub (repository, commits, GitHub Pages).

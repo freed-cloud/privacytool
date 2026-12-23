@@ -1,0 +1,183 @@
+'use strict';
+// Tests in een echte browser (Chromium). Draaien: npm install, npx playwright install chromium, npm test
+const { test, before, after, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+let server, browser, ctx, page, base, fouten;
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    const file = path.join(ROOT, path.basename(req.url.split('?')[0]) || 'index.html');
+    if (!fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+    let body = fs.readFileSync(file, 'utf8');
+    // Lokaal is er geen https; de rest van de CSP blijft gelijk
+    if (file.endsWith('.html')) body = body.replace('; upgrade-insecure-requests', '');
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'text/plain' }); res.end(body);
+  }).listen(0, '127.0.0.1');
+  await new Promise(r => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser.close(); server.close(); });
+beforeEach(async () => {
+  ctx = await browser.newContext({ locale: 'nl-NL', timezoneId: 'Europe/Amsterdam' });
+  page = await ctx.newPage(); fouten = [];
+  page.on('pageerror', e => fouten.push(e.message));
+  await page.goto(base);
+});
+afterEach(async () => { await ctx.close(); assert.deepEqual(fouten, [], 'fouten in de pagina'); });
+
+const scan = async velden => {
+  for (const [id, v] of Object.entries(velden)) await page.fill('#' + id, v);
+  await page.click('#make-searches');
+};
+const labels = () => page.$$eval('.q a', as => as.map(a => a.lastChild.textContent));
+const opslag = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+const JAN = { 's-first': 'Jan', 's-last': 'van der Berg', 's-email': 'jan.berg@voorbeeld.nl', 's-phone': '0612345678', 's-user': 'jantje88', 's-city': 'Venlo' };
+
+test('naam, e-mail, telefoon en gebruikersnaam komen niet in de opslag', async () => {
+  await scan(JAN);
+  await page.$$eval('details.group', ds => ds.forEach(d => { d.open = true; }));
+  const n = await page.locator('.q').count();
+  for (let i = 0; i < n; i++) await page.evaluate(i => document.querySelectorAll('.q')[i].querySelector('.b-none').click(), i);
+  assert.equal(await page.textContent('#scan-done'), String(n));
+  const s = decodeURIComponent((await opslag()).toLowerCase());
+  for (const w of ['berg', 'voorbeeld.nl', '12345678', 'jantje88', 'venlo', 'http']) assert.ok(!s.includes(w), `"${w}" staat in de opslag`);
+});
+
+test('status blijft bewaard na herladen, met dezelfde gegevens', async () => {
+  await scan(JAN);
+  await page.locator('.q .b-found').first().click();
+  await page.fill('.foundbox input', 'oozo.nl');
+  await page.reload();
+  await scan(JAN);
+  assert.equal(await page.textContent('#scan-found'), '1');
+  assert.equal(await page.inputValue('.foundbox input'), 'oozo.nl');
+});
+
+test('oude opslag met zoeklinks wordt omgezet zonder de status kwijt te raken', async () => {
+  const url = 'https://www.google.com/search?q=' + encodeURIComponent('"Jan van der Berg"');
+  await page.evaluate(u => localStorage.setItem('vergeetmij-scan', JSON.stringify({ [u]: { status: 'none', opened: true } })), url);
+  await page.reload();
+  assert.ok(!(await opslag()).includes('Berg'), 'oude link staat nog in de opslag');
+  await scan(JAN);
+  assert.equal(await page.textContent('#scan-done'), '1');
+});
+
+test('een geopende groep blijft open na Niets of Gevonden', async () => {
+  await scan(JAN);
+  const groep = page.locator('details.group').nth(2);
+  await groep.locator('summary').click();
+  await groep.locator('.b-none').first().click();
+  assert.equal(await page.locator('#scan-groups details.group').nth(2).evaluate(d => d.open), true);
+});
+
+test('alleen een achternaam geeft ook zoekopdrachten', async () => {
+  await scan({ 's-last': 'van der Berg' });
+  assert.ok((await labels()).includes('"van der Berg"'));
+});
+
+test('alleen een voornaam met woonplaats geeft geen lege zoekopdracht', async () => {
+  await scan({ 's-first': 'Jan', 's-city': 'Venlo' });
+  assert.deepEqual((await labels()).filter(l => /^\s| {2}|""/.test(l)), []);
+});
+
+test('meisjesnaam wordt met de voornaam gezocht', async () => {
+  await scan({ 's-first': 'Anna', 's-last': 'de Vries', 's-alt': 'Jansen' });
+  assert.ok((await labels()).includes('"Anna Jansen"'));
+});
+
+test('telefoonnummer als +31 (0)6 wordt goed omgezet', async () => {
+  await scan({ 's-phone': '+31 (0)6 12345678' });
+  const l = await labels();
+  assert.ok(l.includes('"0612345678"') && l.includes('"+31612345678"'));
+});
+
+test('waarschuwing verdwijnt zodra de scan lukt', async () => {
+  await page.click('#make-searches');
+  assert.match(await page.textContent('#scan-msg'), /Vul minimaal/);
+  await scan({ 's-first': 'Jan', 's-last': 'Berg' });
+  assert.equal(await page.locator('#scan-msg').isVisible(), false);
+});
+
+const volgRij = async (sent, nu) => {
+  await page.clock.setFixedTime(new Date(nu));
+  await page.evaluate(s => localStorage.setItem('vergeetmij-verzoeken', JSON.stringify([{ company: 'Test', type: 'access', sent: s, status: 'Wacht op antwoord' }])), sent);
+  await page.reload();
+  return page.locator('#tracker td').nth(3).textContent();
+};
+test('termijn: 31 januari plus een maand is eind februari', async () => {
+  assert.equal(await volgRij('2027-01-31T12:00:00+01:00', '2027-02-01T12:00:00+01:00'), '28-2-2027');
+});
+test('termijn: op de laatste dag nog niet verlopen, de dag erna wel', async () => {
+  assert.equal(await volgRij('2027-03-10T09:00:00+01:00', '2027-04-10T20:00:00+02:00'), '10-4-2027');
+  assert.equal(await volgRij('2027-03-10T09:00:00+01:00', '2027-04-11T08:00:00+02:00'), '10-4-2027 (verlopen)');
+});
+
+test('beschadigd overzicht: verzoek toevoegen werkt nog', async () => {
+  await page.evaluate(() => localStorage.setItem('vergeetmij-verzoeken', '{"kapot":true}'));
+  await page.reload();
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Voorbeeld'); await page.click('#make-letter'); await page.click('#track-letter');
+  assert.equal(await page.locator('#tracker tr').count(), 1);
+  assert.equal(await page.locator('#tracker td').first().textContent(), 'Voorbeeld');
+});
+
+test('opslag vol of geblokkeerd: overzicht werkt tot je de pagina sluit, met melding', async () => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('vol'); }; });
+  await page.reload();
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Voorbeeld'); await page.click('#make-letter'); await page.click('#track-letter');
+  assert.equal(await page.locator('#tracker td').first().textContent(), 'Voorbeeld');
+  assert.match(await page.textContent('#storage-note'), /Opslaan lukt niet/);
+});
+
+test('mail: aangepast onderwerp gaat mee en regeleinden zijn CRLF', async () => {
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Voorbeeld'); await page.fill('#r-to', 'privacy@voorbeeld.nl'); await page.click('#make-letter');
+  await page.fill('#letter', 'Onderwerp: Mijn eigen onderwerp\n\nRegel 1\nRegel 2');
+  assert.equal(await page.getAttribute('#mail-letter', 'href'),
+    'mailto:privacy@voorbeeld.nl?subject=Mijn%20eigen%20onderwerp&body=Regel%201%0D%0ARegel%202');
+});
+
+test('stap 4 waarschuwt als er nog haakjes in de brief staan', async () => {
+  await page.click('[data-step=brief]');
+  await page.click('#make-letter');
+  assert.match(await page.textContent('#r-msg'), /haakjes/);
+  await page.fill('#r-company', 'Voorbeeld'); await page.fill('#r-name', 'Jan'); await page.fill('#r-email', 'jan@voorbeeld.nl');
+  await page.click('#make-letter');
+  assert.equal(await page.locator('#r-msg').isVisible(), false);
+});
+
+test('stap 2: brieven voor aangevinkte bedrijven, verstuurd komt in het overzicht', async () => {
+  await page.click('[data-step=bedrijven]');
+  await page.fill('#b-filter', 'coolblue'); await page.check('.bq input');
+  await page.fill('#b-name', 'Jan'); await page.fill('#b-email', 'jan@voorbeeld.nl');
+  await page.click('#b-make');
+  assert.match(await page.inputValue('#b-letter-0'), /verzoek ik Coolblue/);
+  await page.getByRole('button', { name: 'Verstuurd, zet in overzicht' }).click();
+  assert.equal(await page.locator('#tracker td').first().textContent(), 'Coolblue');
+});
+
+test('wissen haalt alles uit de opslag', async () => {
+  await scan(JAN); await page.locator('.q .b-none').first().click();
+  await page.click('#wipe-all'); await page.click('#wipe-all');
+  assert.equal(await opslag(), '{}');
+});
+
+test('telefoon: geen enkele stap loopt buiten beeld', async () => {
+  await page.evaluate(() => localStorage.setItem('vergeetmij-verzoeken', JSON.stringify([{ company: 'Nationale-Nederlanden', type: 'both', sent: '2026-11-01T10:00:00Z', status: 'Wacht op antwoord' }])));
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.reload();
+  for (const stap of ['scan', 'bedrijven', 'lek', 'brief', 'volg']) {
+    await page.click(`[data-step=${stap}]`);
+    const breedte = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(breedte <= 375, `stap ${stap} is ${breedte} breed`);
+  }
+});

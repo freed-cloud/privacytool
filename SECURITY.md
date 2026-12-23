@@ -20,16 +20,18 @@ Vergeet Mij werkt met persoonsgegevens. Daarom is de tool zo gebouwd dat er zo m
 ## Wat de tool bewaart
 
 Alleen in de `localStorage` van je eigen browser:
-- de status van je zoekopdrachten (Niets of Gevonden)
+- de status van je zoekopdrachten (geopend, Niets of Gevonden) en de website die je bij Gevonden invult. De zoekopdracht zelf wordt niet bewaard, alleen een code die eruit is berekend met een willekeurig getal per browser
 - welke bedrijven je in stap 2 hebt aangevinkt, en bedrijfsnamen die je zelf hebt toegevoegd
 - je lijst met verstuurde verzoeken (bedrijf, soort verzoek, datum en status)
 
-Je naam, e-mailadres en telefoonnummer worden niet bewaard, en de brieven zelf ook niet. De links naar privacypagina's in stap 2 bevatten alleen de website of naam van het bedrijf, geen gegevens over jou. Ze staan wel in de adressen van de zoeklinks die je opent, en die komen in de geschiedenis van je browser. Gebruik eventueel een privévenster.
+Je naam, e-mailadres en telefoonnummer worden niet bewaard, en de brieven zelf ook niet. Ze staan wel in de adressen van de zoeklinks die je in stap 1 opent, en die komen in de geschiedenis van je browser. Gebruik eventueel een privévenster. De links naar privacypagina's in stap 2 bevatten alleen de website of naam van het bedrijf, geen gegevens over jou.
+
+Tot en met de versie van november 2026 bewaarde de tool per zoekopdracht de hele zoeklink, met daarin je naam, e-mailadres of telefoonnummer. Dat stond alleen in je eigen browser. Open je de tool opnieuw, dan worden die links automatisch vervangen door codes.
 
 ## Bekende beperkingen
 
 - GitHub Pages laat geen eigen HTTP-headers toe. De CSP staat daarom in een `<meta>`-tag; `frame-ancestors` werkt daar niet, vandaar de clickjacking-bescherming in JavaScript.
-- Wie toegang heeft tot jouw computer en browser, kan de opgeslagen statussen zien. Gebruik dan de wisknop.
+- Wie toegang heeft tot jouw computer en browser, kan de opgeslagen statussen zien. De codes zijn geen versleuteling: wie erbij kan, kan nagaan of een naam of nummer dat hij al vermoedt is opgezocht. Gebruik dan de wisknop.
 
 ## Een kwetsbaarheid melden
 
