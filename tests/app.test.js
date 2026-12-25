@@ -181,3 +181,51 @@ test('telefoon: geen enkele stap loopt buiten beeld', async () => {
     assert.ok(breedte <= 375, `stap ${stap} is ${breedte} breed`);
   }
 });
+
+test('lange brief: maillink blijft kort genoeg voor Windows en de brief gaat naar het klembord', async () => {
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Voorbeeld'); await page.fill('#r-name', 'Jan'); await page.fill('#r-email', 'jan@voorbeeld.nl'); await page.fill('#r-to', 'privacy@voorbeeld.nl');
+  await page.selectOption('#r-type', 'both'); await page.click('#make-letter');
+  assert.equal(await page.locator('#mail-note').isVisible(), false);
+  const brief = await page.inputValue('#letter');
+  assert.match(await page.getAttribute('#mail-letter', 'href'), /artikel/);
+  await page.fill('#letter', brief + '\n' + 'Extra uitleg met spaties. '.repeat(20));
+  const href = await page.getAttribute('#mail-letter', 'href');
+  assert.ok(href.length <= 2000, `maillink is ${href.length} tekens`);
+  assert.match(decodeURIComponent(href), /^mailto:privacy@voorbeeld\.nl\?subject=Verzoek om inzage.*Plak hier je brief/);
+  await page.evaluate(() => document.getElementById('mail-letter').addEventListener('click', e => e.preventDefault()));
+  await page.click('#mail-letter');
+  await page.waitForFunction(() => /is gekopieerd/.test(document.getElementById('mail-note').textContent));
+  const klembord = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
+  assert.ok(klembord.startsWith('Geachte') && klembord.includes('Extra uitleg') && klembord.includes('artikel 12 lid 3'));
+  await page.fill('#letter', brief);
+  assert.equal(await page.locator('#mail-note').isVisible(), false);
+});
+
+test('lange brief in stap 2 krijgt dezelfde uitleg', async () => {
+  await page.click('[data-step=bedrijven]');
+  await page.fill('#b-filter', 'coolblue'); await page.check('.bq input'); await page.click('#b-make');
+  await page.fill('#b-letter-0', 'Onderwerp: Test\n\n' + 'x '.repeat(1500));
+  const mail = page.locator('.letter-card a.btn');
+  assert.ok((await mail.getAttribute('href')).length <= 2000);
+  assert.equal(await page.locator('.letter-card p[role=status]').isVisible(), true);
+});
+
+test('bedrijf met een nieuwe website houdt zijn vinkje', async () => {
+  await page.evaluate(() => localStorage.setItem('vergeetmij-bedrijven', JSON.stringify({ selected: ['budgetenergie.nl', 'deltafiber.nl', 'kpn.com'], custom: [] })));
+  await page.reload();
+  await page.click('[data-step=bedrijven]');
+  assert.equal(await page.textContent('#b-count'), '3');
+  await page.fill('#b-filter', 'Budget Energie');
+  assert.equal(await page.locator('.bq input').isChecked(), true);
+});
+
+test('bedrijvenlijst: elke website staat er een keer in, en de personenzoekers zijn gelijk aan stap 1', async () => {
+  const items = await page.evaluate(() => window.VERGEETMIJ_BEDRIJVEN.flatMap(g => g.items.map(([, d]) => d)));
+  assert.equal(new Set(items).size, items.length);
+  await scan({ 's-last': 'Berg' });
+  const zoekers = await page.evaluate(() => window.VERGEETMIJ_BEDRIJVEN.at(-1).items.map(([, d]) => d));
+  const l = await labels();
+  for (const z of zoekers) assert.ok(l.includes(`"Berg" op ${z}`), `${z} ontbreekt in stap 1`);
+});

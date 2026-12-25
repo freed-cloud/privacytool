@@ -13,13 +13,15 @@ Bovenste open taak eerst. Afgevinkt = klaar en in een pull request.
 
 ## 2. Betrouwbaarheid
 
-- [ ] `bedrijven.js`: van elk bedrijf nakijken of de website nog klopt en het bedrijf nog bestaat.
-- [ ] Personenzoekers en bedrijvengidsen in `app.js` (`NL_PEOPLE`, `NL_COMPANY`): bestaan de sites nog?
-- [ ] Links in stap 1 en 3 (Autoriteit Persoonsgegevens, Resultaten over jou, Mozilla Monitor) nakijken.
-- [ ] Mailprogramma's kunnen een lange brief in een maillink afkappen. Testen op Windows en telefoon.
+- [x] Bedrijvenlijst nagezocht op gestopte en hernoemde bedrijven (25 december 2026). Relatieplanet eruit (gestopt op 1 juli 2021), Budget Energie heet nu Budget Thuis, Caiway hoort nu bij DELTA (delta.nl), Anderzorg en ZEKUR vermeld bij Menzis en Univé.
+- [x] Personenzoekers en bedrijvengidsen nagezocht: nummerzoeker.nl geeft geen enkel resultaat in de zoekmachine, vervangen door telefoonboek.nl. cylex.nl toegevoegd.
+- [x] Maillink langer dan ongeveer 2000 tekens doet op Windows niets. Een lange brief gaat nu naar het klembord, met uitleg.
+- [ ] De websites zelf openen: is alleen via zoekresultaten nagekeken, niet per bedrijf. Bedrijven die niet los zijn nagezocht staan in het pull request.
+- [ ] Link naar de Autoriteit Persoonsgegevens in stap 3 (`/themas/beveiliging/datalekken`) in een browser openen. Er is ook een pagina speciaal voor slachtoffers.
+- [ ] Maillink op Windows en telefoon met de hand proberen.
 
 ## 3. Afwerking
 
 - [x] Telefoon: overzicht liep buiten beeld, status was onleesbaar en de scanbalk bedekte het grootste deel van het scherm.
-- [ ] "Verberg wat al gecontroleerd is" verbergt alleen Niets, niet Gevonden. Tekst of gedrag aanpassen.
+- [x] "Verberg wat al gecontroleerd is" verborg alleen Niets, niet Gevonden. De tekst zegt nu wat er gebeurt.
 - [ ] Plannen uit de README (directe privacy-adressen, Engels en Duits, herinnering) zijn nieuwe functies: keuze van Freddy.

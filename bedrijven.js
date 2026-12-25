@@ -68,7 +68,7 @@ window.VERGEETMIJ_BEDRIJVEN = Object.freeze([
     ['Odido (vroeger T-Mobile en Tele2)', 'odido.nl'],
     ['Vodafone', 'vodafone.nl'],
     ['Ziggo', 'ziggo.nl'],
-    ['DELTA en Caiway (DELTA Fiber)', 'deltafiber.nl'],
+    ['DELTA (vroeger ook Caiway)', 'delta.nl'],
     ['Simyo', 'simyo.nl'],
     ['Ben', 'ben.nl'],
     ['hollandsnieuwe', 'hollandsnieuwe.nl'],
@@ -81,7 +81,7 @@ window.VERGEETMIJ_BEDRIJVEN = Object.freeze([
     ['Vattenfall', 'vattenfall.nl'],
     ['Essent', 'essent.nl'],
     ['Energiedirect.nl', 'energiedirect.nl'],
-    ['Budget Energie', 'budgetenergie.nl'],
+    ['Budget Thuis (vroeger Budget Energie)', 'budgetthuis.nl'],
     ['Greenchoice', 'greenchoice.nl'],
     ['Vandebron', 'vandebron.nl']
   ]},
@@ -103,7 +103,7 @@ window.VERGEETMIJ_BEDRIJVEN = Object.freeze([
     ['Zilveren Kruis', 'zilverenkruis.nl'],
     ['CZ', 'cz.nl'],
     ['VGZ', 'vgz.nl'],
-    ['Menzis', 'menzis.nl'],
+    ['Menzis (ook Anderzorg)', 'menzis.nl'],
     ['DSW', 'dsw.nl'],
     ['ONVZ', 'onvz.nl'],
     ['Centraal Beheer', 'centraalbeheer.nl'],
@@ -111,13 +111,13 @@ window.VERGEETMIJ_BEDRIJVEN = Object.freeze([
     ['Nationale-Nederlanden', 'nn.nl'],
     ['OHRA', 'ohra.nl'],
     ['FBTO', 'fbto.nl'],
-    ['Univé', 'unive.nl'],
+    ['Univé (ook ZEKUR)', 'unive.nl'],
     ['a.s.r.', 'asr.nl'],
     ['ANWB', 'anwb.nl']
   ]},
   { cat: 'Reizen en vervoer', items: [
     ['NS', 'ns.nl'],
-    ['OV-chipkaart (Translink)', 'ov-chipkaart.nl'],
+    ['Translink (OV-chipkaart, OV-pas en OVpay)', 'ov-chipkaart.nl'],
     ['Arriva', 'arriva.nl'],
     ['Uber', 'uber.com'],
     ['Bolt', 'bolt.eu'],
@@ -170,19 +170,18 @@ window.VERGEETMIJ_BEDRIJVEN = Object.freeze([
     ['Bumble', 'bumble.com'],
     ['Hinge', 'hinge.co'],
     ['Lexa', 'lexa.nl'],
-    ['Parship', 'parship.nl'],
-    ['Relatieplanet', 'relatieplanet.nl']
+    ['Parship', 'parship.nl']
   ]},
   { cat: 'Krediet en incasso', items: [
     ['BKR (kredietregistratie)', 'bkr.nl'],
     ['Intrum (incasso)', 'intrum.nl']
   ]},
-  { cat: 'Personenzoekers en telefoongidsen', note: 'Hier ben je geen klant. Stuur een verzoek als je jezelf daar hebt gevonden in stap 1.', items: [
+  { cat: 'Personenzoekers en telefoongidsen', note: 'Hier ben je geen klant. Stuur een verzoek als je jezelf daar hebt gevonden in stap 1. Je vermelding in De Telefoongids en Telefoonboek.nl kun je ook laten verwijderen via mijnnummervermelding.nl of je telefoonprovider.', items: [
     ['LocateFamily', 'locatefamily.com'],
     ['Oozo', 'oozo.nl'],
     ['Drimble', 'drimble.nl'],
     ['Gevonden.cc', 'gevonden.cc'],
     ['De Telefoongids', 'detelefoongids.nl'],
-    ['Nummerzoeker', 'nummerzoeker.nl']
+    ['Telefoonboek.nl', 'telefoonboek.nl']
   ]}
 ]);

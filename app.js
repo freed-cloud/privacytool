@@ -36,6 +36,22 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     const text = letter.replace(/^Onderwerp:.*(?:\n\n?|$)/, '').replace(/\r?\n/g, '\r\n');
     return 'mailto:' + enc(to).replace(/%40/g, '@') + '?subject=' + enc(m ? m[1] : subject) + '&body=' + enc(text);
   }
+  // Windows opent een maillink van meer dan ongeveer 2000 tekens niet: klikken doet dan niets, zonder melding.
+  // Is de brief te lang, dan opent de mail zonder brief en zetten we de brief op het klembord.
+  const MAIL_MAX = 1900;
+  const PASTE = 'Plak hier je brief (Ctrl+V, of ingedrukt houden en Plakken).';
+  function setMail(link, note, to, letter, subject) {
+    const full = mailHref(to, letter, subject), long = full.length > MAIL_MAX;
+    const kop = (letter.match(/^Onderwerp:.*(?:\n|$)/) || [''])[0].trim();
+    link.href = long ? mailHref(to, (kop ? kop + '\n\n' : '') + PASTE, subject) : full;
+    note.textContent = long ? 'Deze brief is te lang om automatisch in je mail te zetten. Klik je op Open in mailprogramma, dan wordt de brief gekopieerd en plak je hem zelf in de mail.' : '';
+    note.hidden = !long;
+    link.onclick = !long ? null : () => {
+      const text = letter.replace(/^Onderwerp:.*(?:\n\n?|$)/, '');
+      const fail = () => { note.textContent = 'Kopiëren lukte niet. Klik eerst op Kopieer en plak de brief daarna in je mail.'; };
+      try { navigator.clipboard.writeText(text).then(() => { note.textContent = 'Je brief is gekopieerd. Plak hem in de mail die opengaat.'; }, fail); } catch (e) { fail(); }
+    };
+  }
 
   // ---------- Stap 1: deep scan ----------
   const list = s => s.split(',').map(x => x.trim()).filter(Boolean);
@@ -90,8 +106,8 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   }
 
   // Nederlandse sites die persoonsgegevens publiceren of verzamelen
-  const NL_PEOPLE = ['locatefamily.com', 'oozo.nl', 'drimble.nl', 'gevonden.cc', 'detelefoongids.nl', 'nummerzoeker.nl'];
-  const NL_COMPANY = ['opencompanies.nl', 'bedrijvenbase.nl', 'nederlandinbedrijf.nl', 'cylex-bedrijvengids.nl', 'kvk.nl'];
+  const NL_PEOPLE = ['locatefamily.com', 'oozo.nl', 'drimble.nl', 'gevonden.cc', 'detelefoongids.nl', 'telefoonboek.nl'];
+  const NL_COMPANY = ['opencompanies.nl', 'bedrijvenbase.nl', 'nederlandinbedrijf.nl', 'cylex-bedrijvengids.nl', 'cylex.nl', 'kvk.nl'];
   const SOCIAL = ['linkedin.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitter.com', 'youtube.com', 'reddit.com', 'pinterest.com', 'github.com', 'twitch.tv'];
   const PROFILE_URLS = {
     Instagram: u => `https://www.instagram.com/${u}/`,
@@ -396,7 +412,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     updateMailLink();
   });
   function updateMailLink(){
-    $('mail-letter').href = mailHref(val('r-to'), $('letter').value, current.subject);
+    setMail($('mail-letter'), $('mail-note'), val('r-to'), $('letter').value, current.subject);
   }
   $('letter').addEventListener('input', updateMailLink);
   $('r-to').addEventListener('input', () => current && updateMailLink());
@@ -459,9 +475,12 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   // Naam, e-mailadres en de brieven zelf worden niet bewaard.
   const BKEY = 'vergeetmij-bedrijven';
   const strs = (a, max, len) => Array.isArray(a) ? a.filter(s => typeof s === 'string').map(s => s.slice(0, len)).slice(0, max) : [];
+  // Bedrijven die een andere website kregen: een oud vinkje blijft zo staan
+  const MOVED = { 'budgetenergie.nl': 'budgetthuis.nl', 'deltafiber.nl': 'delta.nl' };
+  const moved = id => Object.hasOwn(MOVED, id) ? MOVED[id] : id;
   function loadB() {
     const x = readStore(BKEY) || {};
-    return { selected: strs(x.selected, 1000, 120), custom: strs(x.custom, 200, 80) };
+    return { selected: uniq(strs(x.selected, 1000, 120).map(moved)), custom: strs(x.custom, 200, 80) };
   }
   function saveB(x) { writeStore(BKEY, x); }
 
@@ -607,9 +626,10 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       const setDone = () => { done.textContent = b.sent ? 'In je overzicht ✓' : 'Verstuurd, zet in overzicht'; done.disabled = b.sent; };
       setDone();
 
+      const note = document.createElement('p'); note.className = 'small'; note.setAttribute('role', 'status');
       const upd = () => {
         b.to = to.value.trim();
-        mail.href = mailHref(b.to, ta.value, b.letter.subject);
+        setMail(mail, note, b.to, ta.value, b.letter.subject);
       };
       to.addEventListener('input', upd);
       ta.addEventListener('input', upd);
@@ -630,7 +650,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
         updateBatchCounts();
       });
 
-      inner.append(p, lt, to, ll, ta, copy, mail, done);
+      inner.append(p, lt, to, ll, ta, copy, mail, done, note);
       det.append(sum, inner);
       box.append(det);
     });
