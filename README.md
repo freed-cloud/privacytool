@@ -17,7 +17,7 @@ Door de vele datalekken en hacks liggen persoonsgegevens steeds vaker op straat.
 2. **Bekende bedrijven** – wat bedrijven in hun eigen systemen over je bewaren, vind je niet met een zoekmachine. Daarom een lijst met zo'n 150 bekende bedrijven in Nederland, in 16 categorieën (tech, webwinkels, supermarkten, telecom, energie, banken, verzekeraars, reizen, uitzendbureaus, gaming en meer):
    - vink aan waar je klant bent of was, of voeg zelf een bedrijf toe
    - per bedrijf een link naar de privacypagina (via een zoekopdracht op de eigen website van het bedrijf, zodat de link niet veroudert)
-   - maak in één keer een AVG-brief per aangevinkt bedrijf, met kopieerknop, mailknop en download van alle brieven
+   - maak in één keer een AVG-brief per aangevinkt bedrijf, met kopieerknop, mailknop (een lange brief plak je zelf in de mail) en download van alle brieven
    - klik op *Verstuurd* en het verzoek komt in je overzicht
 3. **Check datalekken** – verwijst naar Have I Been Pwned en geeft concrete stappen als je in een lek zit.
 4. **Schrijf je verzoek** – genereert een AVG-brief voor inzage (art. 15) en/of verwijdering (art. 17), klaar om te kopiëren of te mailen.
@@ -35,6 +35,7 @@ Door de vele datalekken en hacks liggen persoonsgegevens steeds vaker op straat.
 - HTML, CSS en JavaScript in aparte bestanden (`index.html`, `style.css`, `app.js`), zonder frameworks of externe libraries.
 - De bedrijvenlijst staat los in `bedrijven.js` (naam en website per bedrijf), zodat je makkelijk bedrijven toevoegt.
 - Gehost via GitHub Pages.
+- Tests in een echte browser: `npm install`, `npx playwright install chromium` en `npm test`. Alleen nodig als je aan de code werkt.
 
 ## Wat ik hiervan heb geleerd
 - Werken met Git en GitHub (repository, commits, GitHub Pages).

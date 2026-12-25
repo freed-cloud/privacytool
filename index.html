@@ -49,7 +49,7 @@
         <div class="progress"><div id="scan-progress"></div></div>
         <div class="scan-actions">
           <button class="btn" id="open-next">Open volgende ▶</button>
-          <label class="small inline"><input type="checkbox" id="hide-done"> Verberg wat al gecontroleerd is</label>
+          <label class="small inline"><input type="checkbox" id="hide-done"> Verberg waar je niets hebt gevonden</label>
           <button class="btn secondary" id="export-scan">Download overzicht</button>
           <button class="btn secondary" id="reset-scan">Wis scan</button>
         </div>
@@ -58,7 +58,7 @@
       <div id="scan-groups"></div>
     </div>
 
-    <div class="note">Tip: Google kan zoekresultaten met je adres, telefoonnummer of e-mailadres verbergen via <a href="https://goo.gle/resultsaboutyou" target="_blank" rel="noopener noreferrer">Resultaten over jou</a> (nog niet in elk land beschikbaar). Let op: dan verdwijnt alleen het zoekresultaat. De gegevens blijven op de website zelf staan, dus stuur die website ook een verzoek (stap 4).</div>
+    <div class="note">Tip: Google kan zoekresultaten met je adres, telefoonnummer of e-mailadres verbergen via <a href="https://myactivity.google.com/results-about-you?hl=nl" target="_blank" rel="noopener noreferrer">Resultaten over jou</a> (nog niet in elk land beschikbaar). Let op: dan verdwijnt alleen het zoekresultaat. De gegevens blijven op de website zelf staan, dus stuur die website ook een verzoek (stap 4).</div>
   </section>
 
   <!-- STAP 2 -->
@@ -142,12 +142,14 @@
     <input id="r-extra" placeholder="Bijv. klantnummer, gebruikersnaam of oud adres">
     <p class="small">Het e-mailadres van de privacy-afdeling staat meestal in de privacyverklaring van het bedrijf (zoek op "privacyverklaring" + bedrijfsnaam).</p>
     <button class="btn" id="make-letter">Maak brief</button>
+    <div id="r-msg" class="note warn" hidden></div>
     <div id="letter-box" hidden>
       <label for="letter">Je brief (je kunt hem nog aanpassen)</label>
       <textarea id="letter"></textarea>
       <button class="btn" id="copy-letter">Kopieer</button>
       <a class="btn secondary" id="mail-letter" href="#">Open in mailprogramma</a>
       <button class="btn secondary" id="track-letter">Zet in mijn overzicht</button>
+      <p class="small" id="mail-note" role="status" hidden></p>
       <div class="note warn">Stuur geen kopie van je identiteitsbewijs mee, tenzij het bedrijf daar echt om vraagt en je twijfelt wie je bent. Doe je het toch, maak dan je BSN en pasfoto onzichtbaar (bijv. met de KopieID-app van de Rijksoverheid).</div>
     </div>
   </section>

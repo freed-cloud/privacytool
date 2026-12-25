@@ -13,6 +13,46 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   const $ = id => document.getElementById(id);
   const val = id => $(id).value.trim();
 
+  // ---------- Opslag in deze browser ----------
+  // Lukt opslaan niet (geblokkeerd of vol), dan werkt alles door vanuit het geheugen tot de pagina sluit.
+  const mem = {};
+  function readStore(key) {
+    if (key in mem) return mem[key];
+    try { return JSON.parse(localStorage.getItem(key)); }
+    catch (e) { if (!(e instanceof SyntaxError)) storageWarning(); return null; }
+  }
+  function writeStore(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); delete mem[key]; }
+    catch (e) { mem[key] = value; storageWarning(); }
+  }
+  function clearStore(keys) {
+    keys.forEach(k => { delete mem[k]; try { localStorage.removeItem(k); } catch (e) {} });
+  }
+  function storageWarning() { $('storage-note').textContent = 'Opslaan lukt niet in deze browser; je overzicht verdwijnt als je de pagina sluit.'; }
+
+  // Mailprogramma's verwachten regeleinden als CRLF (RFC 6068)
+  function mailHref(to, letter, subject) {
+    const m = letter.match(/^Onderwerp:[ \t]*(.*)(?:\n|$)/);
+    const text = letter.replace(/^Onderwerp:.*(?:\n\n?|$)/, '').replace(/\r?\n/g, '\r\n');
+    return 'mailto:' + enc(to).replace(/%40/g, '@') + '?subject=' + enc(m ? m[1] : subject) + '&body=' + enc(text);
+  }
+  // Windows opent een maillink van meer dan ongeveer 2000 tekens niet: klikken doet dan niets, zonder melding.
+  // Is de brief te lang, dan opent de mail zonder brief en zetten we de brief op het klembord.
+  const MAIL_MAX = 1900;
+  const PASTE = 'Plak hier je brief (Ctrl+V, of ingedrukt houden en Plakken).';
+  function setMail(link, note, to, letter, subject) {
+    const full = mailHref(to, letter, subject), long = full.length > MAIL_MAX;
+    const kop = (letter.match(/^Onderwerp:.*(?:\n|$)/) || [''])[0].trim();
+    link.href = long ? mailHref(to, (kop ? kop + '\n\n' : '') + PASTE, subject) : full;
+    note.textContent = long ? 'Deze brief is te lang om automatisch in je mail te zetten. Klik je op Open in mailprogramma, dan wordt de brief gekopieerd en plak je hem zelf in de mail.' : '';
+    note.hidden = !long;
+    link.onclick = !long ? null : () => {
+      const text = letter.replace(/^Onderwerp:.*(?:\n\n?|$)/, '');
+      const fail = () => { note.textContent = 'Kopiëren lukte niet. Klik eerst op Kopieer en plak de brief daarna in je mail.'; };
+      try { navigator.clipboard.writeText(text).then(() => { note.textContent = 'Je brief is gekopieerd. Plak hem in de mail die opengaat.'; }, fail); } catch (e) { fail(); }
+    };
+  }
+
   // ---------- Stap 1: deep scan ----------
   const list = s => s.split(',').map(x => x.trim()).filter(Boolean);
   const uniq = a => [...new Set(a)];
@@ -24,7 +64,8 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     DuckDuckGo: q => 'https://duckduckgo.com/?q=' + enc(q)
   };
 
-  // Naamvarianten: "Jan van der Berg", "J. van der Berg", "van der Berg, Jan", "Jan Berg"
+  // Naamvarianten: "Jan van der Berg", "J. van der Berg", "van der Berg, Jan", "Jan Berg".
+  // Een los woord bij Andere namen kan een voornaam of een meisjesnaam zijn, dus allebei proberen.
   function nameVariants(first, last, alts) {
     const v = [];
     const parts = last.split(/\s+/).filter(Boolean);
@@ -39,6 +80,8 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
         if (tussen) v.push(`${f} ${core}`);
       } else v.push(f);
     });
+    if (last && !firsts.length) v.push(last);
+    if (first && last) alts.filter(a => !a.includes(' ')).forEach(a => v.push(`${first} ${a}`));
     alts.filter(a => a.includes(' ')).forEach(a => v.push(a)); // volledige alternatieve naam
     return uniq(v);
   }
@@ -48,6 +91,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     let d = p.replace(/[^\d+]/g, '');
     if (d.startsWith('+31')) d = '0' + d.slice(3);
     if (d.startsWith('0031')) d = '0' + d.slice(4);
+    d = d.replace(/^00(?=[1-9]\d{8}$)/, '0'); // +31 (0)6 ...
     const out = [p.trim(), d];
     if (/^0\d{9}$/.test(d)) {
       const intl = '+31' + d.slice(1);
@@ -55,15 +99,15 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       if (d.startsWith('06')) {
         out.push(`06-${d.slice(2)}`, `06 ${d.slice(2)}`, `+31 6 ${d.slice(2)}`, `06 ${d.slice(2,4)} ${d.slice(4,6)} ${d.slice(6,8)} ${d.slice(8)}`);
       } else {
-        out.push(`${d.slice(0,3)}-${d.slice(3)}`);
+        out.push(`${d.slice(0,3)}-${d.slice(3)}`, `${d.slice(0,4)}-${d.slice(4)}`); // netnummer van 3 of 4 cijfers
       }
     }
     return uniq(out.filter(Boolean));
   }
 
   // Nederlandse sites die persoonsgegevens publiceren of verzamelen
-  const NL_PEOPLE = ['locatefamily.com', 'oozo.nl', 'drimble.nl', 'gevonden.cc', 'detelefoongids.nl', 'nummerzoeker.nl'];
-  const NL_COMPANY = ['opencompanies.nl', 'bedrijvenbase.nl', 'nederlandinbedrijf.nl', 'cylex-bedrijvengids.nl', 'kvk.nl'];
+  const NL_PEOPLE = ['locatefamily.com', 'oozo.nl', 'drimble.nl', 'gevonden.cc', 'detelefoongids.nl', 'telefoonboek.nl'];
+  const NL_COMPANY = ['opencompanies.nl', 'bedrijvenbase.nl', 'nederlandinbedrijf.nl', 'cylex-bedrijvengids.nl', 'cylex.nl', 'kvk.nl'];
   const SOCIAL = ['linkedin.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitter.com', 'youtube.com', 'reddit.com', 'pinterest.com', 'github.com', 'twitch.tv'];
   const PROFILE_URLS = {
     Instagram: u => `https://www.instagram.com/${u}/`,
@@ -98,14 +142,14 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
 
       const g3 = group('Nederlandse personenzoekers en gegevenshandelaren', 'Sites die namen, adressen en telefoonnummers publiceren. Hier staat vaak iets wat je wilt laten verwijderen.');
       names.slice(0, 2).forEach(n => NL_PEOPLE.forEach(s => add(g3, `"${n}" op ${s}`, ENGINES.Google(`"${n}" site:${s}`), 'Google')));
-      d.cities.forEach(c => add(g3, `${d.last} in ${c} op personenzoekers`, ENGINES.Google(`"${d.last}" "${c}" (${NL_PEOPLE.map(s => 'site:' + s).join(' OR ')})`), 'Google'));
+      if (d.last) d.cities.forEach(c => add(g3, `${d.last} in ${c} op personenzoekers`, ENGINES.Google(`"${d.last}" "${c}" (${NL_PEOPLE.map(s => 'site:' + s).join(' OR ')})`), 'Google'));
 
       const g4 = group('Bedrijfsregisters en bedrijvengidsen', 'Heb je ooit een eenmanszaak of bv gehad, dan kunnen je naam en adres in bedrijvengidsen staan.');
       names.slice(0, 2).forEach(n => NL_COMPANY.forEach(s => add(g4, `"${n}" op ${s}`, ENGINES.Google(`"${n}" site:${s}`), 'Google')));
 
       const g5 = group('Sociale media', 'Zoek per platform via Google én in de zoekfunctie van het platform zelf. Voor sommige platforms moet je ingelogd zijn.');
       SOCIAL.forEach(s => add(g5, `"${main}" op ${s}`, ENGINES.Google(`"${main}" site:${s}`), 'Google'));
-      const full = `${d.first} ${d.last}`.trim();
+      const full = `${d.first} ${d.last}`.trim() || main;
       add(g5, `LinkedIn: personen "${full}"`, 'https://www.linkedin.com/search/results/people/?keywords=' + enc(full), 'LinkedIn');
       add(g5, `Facebook: personen "${full}"`, 'https://www.facebook.com/search/people/?q=' + enc(full), 'Facebook');
       add(g5, `TikTok: accounts "${full}"`, 'https://www.tiktok.com/search/user?q=' + enc(full), 'TikTok');
@@ -164,22 +208,52 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     return groups.filter(g => g.items.length);
   }
 
-  // Status per zoekopdracht (alleen in deze browser)
+  // Status per zoekopdracht (alleen in deze browser).
+  // Een zoeklink bevat je naam, e-mailadres of telefoonnummer. Daarom bewaren we niet de link,
+  // maar een code die met een willekeurig getal per browser uit de link is berekend.
   const SKEY = 'vergeetmij-scan';
-  let scanMem = {};
-  function loadScan() { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return scanMem; } }
-  function saveScan(s) { scanMem = s; try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) {} }
+  const newSalt = () => [...crypto.getRandomValues(new Uint32Array(2))].map(n => n.toString(36)).join('');
+  function codeFor(salt, text) { // cyrb53: snelle hash van 53 bits, geen versleuteling
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (const ch of salt + '|' + text) {
+      const c = ch.codePointAt(0);
+      h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  function loadScan() {
+    const x = readStore(SKEY);
+    if (isObj(x) && typeof x.salt === 'string' && isObj(x.items)) return x;
+    const fresh = { salt: newSalt(), items: {} };
+    // Oude opslag had de hele zoeklink als sleutel: omzetten, zodat je gegevens eruit verdwijnen
+    if (isObj(x)) Object.entries(x).forEach(([url, v]) => { if (isObj(v)) fresh.items[codeFor(fresh.salt, url)] = v; });
+    return fresh;
+  }
+  function saveScan(s) { writeStore(SKEY, s); }
+  const statusOf = (s, url) => s.items[codeFor(s.salt, url)] || {};
+  function changeScan(url, change) {
+    const s = loadScan();
+    s.items[codeFor(s.salt, url)] = { ...statusOf(s, url), ...change };
+    saveScan(s);
+  }
+  if (readStore(SKEY)) saveScan(loadScan());
 
   let currentGroups = [];
 
-  function renderScan() {
+  function renderScan(keepOpen) {
     const st = loadScan();
     const box = $('scan-groups');
-    box.innerHTML = '';
+    // Wat open stond blijft open; bij een nieuwe scan alleen de eerste groep
+    const open = keepOpen ? new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.title)) : null;
+    box.replaceChildren();
     currentGroups.forEach((g, gi) => {
       const det = document.createElement('details');
       det.className = 'group';
-      if (gi === 0) det.open = true;
+      det.dataset.title = g.title;
+      det.open = open ? open.has(g.title) : gi === 0;
       const sum = document.createElement('summary');
       const t = document.createElement('span'); t.textContent = g.title;
       const c = document.createElement('span'); c.className = 'small';
@@ -188,7 +262,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       det.append(sum, p);
       let done = 0;
       g.items.forEach(item => {
-        const s = st[item.url] || {};
+        const s = statusOf(st, item.url);
         if (s.status) done++;
         const row = document.createElement('div');
         row.className = 'q' + (s.status ? ' ' + s.status : '');
@@ -209,7 +283,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
           const inp = document.createElement('input');
           inp.placeholder = 'Op welke website? Bijv. oozo.nl';
           inp.value = s.site || '';
-          inp.oninput = () => { const x = loadScan(); x[item.url] = { ...(x[item.url] || {}), site: inp.value }; saveScan(x); };
+          inp.oninput = () => changeScan(item.url, { site: inp.value });
           const go = document.createElement('button'); go.className = 'btn'; go.textContent = 'Maak verwijderverzoek';
           go.onclick = () => { $('r-company').value = inp.value || ''; $('r-type').value = 'delete'; show('brief'); $('r-company').focus(); };
           fb.append(inp, go);
@@ -226,21 +300,22 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   function allItems() { return currentGroups.flatMap(g => g.items); }
   function updateCounts() {
     const st = loadScan(), items = allItems();
-    const done = items.filter(i => st[i.url] && st[i.url].status).length;
-    const found = items.filter(i => st[i.url] && st[i.url].status === 'found').length;
+    const done = items.filter(i => statusOf(st, i.url).status).length;
+    const found = items.filter(i => statusOf(st, i.url).status === 'found').length;
     $('scan-count').textContent = items.length;
     $('scan-done').textContent = done;
     $('scan-found').textContent = found;
     $('scan-progress').style.width = items.length ? (done / items.length * 100) + '%' : '0';
   }
   function setStatus(url, status) {
-    const s = loadScan();
-    s[url] = { ...(s[url] || {}), status };
-    saveScan(s); renderScan();
+    changeScan(url, { status });
+    // De lijst wordt opnieuw opgebouwd: zet de focus terug op dezelfde knop (toetsenbord)
+    const btns = () => [...$('scan-groups').querySelectorAll('.st button')];
+    const at = btns().indexOf(document.activeElement);
+    renderScan(true);
+    if (at >= 0) btns()[at].focus({ preventScroll: true });
   }
-  function markOpened(url) {
-    const s = loadScan(); s[url] = { ...(s[url] || {}), opened: true }; saveScan(s);
-  }
+  function markOpened(url) { changeScan(url, { opened: true }); }
 
   $('make-searches').addEventListener('click', () => {
     const d = {
@@ -251,6 +326,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     if (!d.first && !d.last && !d.emails.length && !d.phones.length && !d.users.length) {
       alertBox('Vul minimaal je naam, een e-mailadres, telefoonnummer of gebruikersnaam in.'); return;
     }
+    alertBox('');
     currentGroups = buildScan(d);
     $('scan').hidden = false;
     renderScan();
@@ -261,24 +337,25 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     let n = $('scan-msg');
     if (!n) { n = document.createElement('div'); n.id = 'scan-msg'; n.className = 'note warn'; $('make-searches').after(n); }
     n.textContent = msg;
+    n.hidden = !msg;
   }
 
   $('open-next').addEventListener('click', () => {
     const st = loadScan();
-    const next = allItems().find(i => !(st[i.url] && (st[i.url].status || st[i.url].opened)));
+    const next = allItems().find(i => !(statusOf(st, i.url).status || statusOf(st, i.url).opened));
     if (!next) { alertBox('Alle zoekopdrachten zijn geopend. Markeer ze nog als Niets of Gevonden.'); return; }
     window.open(next.url, '_blank', 'noopener,noreferrer');
     markOpened(next.url);
   });
   $('hide-done').addEventListener('change', e => $('scan-groups').classList.toggle('hide-done', e.target.checked));
-  $('reset-scan').addEventListener('click', () => { saveScan({}); renderScan(); });
+  $('reset-scan').addEventListener('click', () => { clearStore([SKEY]); renderScan(true); });
   $('export-scan').addEventListener('click', () => {
     const st = loadScan();
     const lines = ['Vergeet Mij – overzicht deep scan', new Date().toLocaleString('nl-NL'), ''];
     currentGroups.forEach(g => {
       lines.push('== ' + g.title);
       g.items.forEach(i => {
-        const s = st[i.url] || {};
+        const s = statusOf(st, i.url);
         const mark = s.status === 'found' ? '[GEVONDEN' + (s.site ? ': ' + s.site : '') + ']' : s.status === 'none' ? '[niets]' : '[nog doen]';
         lines.push(`${mark} ${i.eng} – ${i.label}\n    ${i.url}`);
       });
@@ -286,6 +363,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     });
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vergeet-mij-scan.txt'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
   // ---------- Stap 4: brief ----------
@@ -328,11 +406,13 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     current = buildLetter();
     $('letter').value = 'Onderwerp: ' + current.subject + '\n\n' + current.body;
     $('letter-box').hidden = false;
+    const compleet = val('r-company') && val('r-name') && val('r-email');
+    $('r-msg').textContent = compleet ? '' : 'Let op: vul de naam van het bedrijf, je naam en je e-mailadres in, anders staan er nog [haakjes] in de brief.';
+    $('r-msg').hidden = !!compleet;
     updateMailLink();
   });
   function updateMailLink(){
-    const text = $('letter').value.replace(/^Onderwerp:.*\n\n/, '');
-    $('mail-letter').href = 'mailto:' + encodeURIComponent(val('r-to')) + '?subject=' + encodeURIComponent(current.subject) + '&body=' + encodeURIComponent(text);
+    setMail($('mail-letter'), $('mail-note'), val('r-to'), $('letter').value, current.subject);
   }
   $('letter').addEventListener('input', updateMailLink);
   $('r-to').addEventListener('input', () => current && updateMailLink());
@@ -344,10 +424,15 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
 
   // ---------- Stap 5: tracker ----------
   const KEY = 'vergeetmij-verzoeken';
-  let memory = [];
-  function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ $('storage-note').textContent = 'Opslaan lukt niet in deze browser; je overzicht verdwijnt als je de pagina sluit.'; return memory; } }
-  function save(list){ memory = list; try { localStorage.setItem(KEY, JSON.stringify(list)); } catch(e){} }
+  function load(){ const l = readStore(KEY); return Array.isArray(l) ? l.filter(isObj) : []; }
+  function save(list){ writeStore(KEY, list); }
   const typeLabel = {delete:'Verwijderen', access:'Inzage', both:'Inzage + verwijderen'};
+
+  // Eén maand later, uiterlijk aan het eind van die dag. Bestaat de dag niet (31 januari), dan de laatste dag van de maand.
+  function dueDate(sent) {
+    const last = new Date(sent.getFullYear(), sent.getMonth() + 2, 0).getDate();
+    return new Date(sent.getFullYear(), sent.getMonth() + 1, Math.min(sent.getDate(), last), 23, 59, 59);
+  }
 
   const STATUSES = ['Wacht op antwoord', 'Afgerond', 'Geweigerd', 'Klacht ingediend'];
   const cell = (tr, text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
@@ -355,14 +440,14 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   function render(){
     const items = load(), tb = $('tracker');
     tb.replaceChildren();
-    if (!Array.isArray(items) || !items.length){
+    if (!items.length){
       const tr = document.createElement('tr'); const td = cell(tr, 'Nog geen verzoeken. Maak ze in stap 2 of 4.', 'small'); td.colSpan = 6; tb.appendChild(tr); return;
     }
     const now = new Date();
     items.forEach((r, i) => {
       const sent = new Date(r.sent);
       if (isNaN(sent)) return; // beschadigde invoer overslaan
-      const due = new Date(sent); due.setMonth(due.getMonth() + 1);
+      const due = dueDate(sent);
       const status = STATUSES.includes(r.status) ? r.status : STATUSES[0];
       const late = status === STATUSES[0] && now > due;
       const tr = document.createElement('tr');
@@ -378,6 +463,9 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       const del = document.createElement('button'); del.className = 'btn secondary nomargin'; del.textContent = 'Wis';
       del.addEventListener('click', () => { const l = load(); l.splice(i, 1); save(l); render(); });
       const tdDel = document.createElement('td'); tdDel.appendChild(del); tr.appendChild(tdDel);
+      // Kolomnaam per cel, voor de weergave op een telefoon
+      ['Bedrijf', 'Soort', 'Verstuurd', 'Uiterlijk antwoord', 'Status'].forEach((n, k) => { tr.children[k].dataset.label = n; });
+      sel.setAttribute('aria-label', 'Status');
       tb.appendChild(tr);
     });
   }
@@ -386,16 +474,15 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   // Bewaard in deze browser: alleen welke bedrijven zijn aangevinkt en zelf toegevoegde bedrijfsnamen.
   // Naam, e-mailadres en de brieven zelf worden niet bewaard.
   const BKEY = 'vergeetmij-bedrijven';
-  let bMem = { selected: [], custom: [] };
   const strs = (a, max, len) => Array.isArray(a) ? a.filter(s => typeof s === 'string').map(s => s.slice(0, len)).slice(0, max) : [];
+  // Bedrijven die een andere website kregen: een oud vinkje blijft zo staan
+  const MOVED = { 'budgetenergie.nl': 'budgetthuis.nl', 'deltafiber.nl': 'delta.nl' };
+  const moved = id => Object.hasOwn(MOVED, id) ? MOVED[id] : id;
   function loadB() {
-    try {
-      const x = JSON.parse(localStorage.getItem(BKEY));
-      if (x && typeof x === 'object') return { selected: strs(x.selected, 1000, 120), custom: strs(x.custom, 200, 80) };
-    } catch (e) {}
-    return { selected: [...bMem.selected], custom: [...bMem.custom] };
+    const x = readStore(BKEY) || {};
+    return { selected: uniq(strs(x.selected, 1000, 120).map(moved)), custom: strs(x.custom, 200, 80) };
   }
-  function saveB(x) { bMem = x; try { localStorage.setItem(BKEY, JSON.stringify(x)); } catch (e) {} }
+  function saveB(x) { writeStore(BKEY, x); }
 
   const CATALOG = (Array.isArray(window.VERGEETMIJ_BEDRIJVEN) ? window.VERGEETMIJ_BEDRIJVEN : []).map(g => ({
     cat: g.cat, note: g.note || '', items: g.items.map(([name, domain]) => ({ id: domain, name, domain }))
@@ -539,12 +626,10 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       const setDone = () => { done.textContent = b.sent ? 'In je overzicht ✓' : 'Verstuurd, zet in overzicht'; done.disabled = b.sent; };
       setDone();
 
+      const note = document.createElement('p'); note.className = 'small'; note.setAttribute('role', 'status');
       const upd = () => {
         b.to = to.value.trim();
-        const m = ta.value.match(/^Onderwerp:[ \t]*(.*)\n/);
-        const subject = m ? m[1] : b.letter.subject;
-        const text = ta.value.replace(/^Onderwerp:.*\n\n?/, '');
-        mail.href = 'mailto:' + encodeURIComponent(b.to) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+        setMail(mail, note, b.to, ta.value, b.letter.subject);
       };
       to.addEventListener('input', upd);
       ta.addEventListener('input', upd);
@@ -557,7 +642,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       });
       done.addEventListener('click', () => {
         if (b.sent) return;
-        const l = load(), list = Array.isArray(l) ? l : [];
+        const list = load();
         list.push({ company: b.company, type: b.type, sent: new Date().toISOString(), status: STATUSES[0] });
         save(list); render();
         b.sent = true; setDone();
@@ -565,7 +650,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
         updateBatchCounts();
       });
 
-      inner.append(p, lt, to, ll, ta, copy, mail, done);
+      inner.append(p, lt, to, ll, ta, copy, mail, done, note);
       det.append(sum, inner);
       box.append(det);
     });
@@ -592,8 +677,8 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   // Alles wissen wat deze tool in de browser bewaart
   $('wipe-all').addEventListener('click', () => {
     if (!confirmWipe.armed) { confirmWipe.armed = true; $('wipe-all').textContent = 'Weet je het zeker? Klik nogmaals'; setTimeout(() => { confirmWipe.armed = false; $('wipe-all').textContent = 'Wis al mijn gegevens uit deze browser'; }, 4000); return; }
-    try { localStorage.removeItem(KEY); localStorage.removeItem(SKEY); localStorage.removeItem(BKEY); } catch (e) {}
-    memory = []; scanMem = {}; bMem = { selected: [], custom: [] }; batch = [];
+    clearStore([KEY, SKEY, BKEY]);
+    batch = []; current = null;
     document.querySelectorAll('input, textarea').forEach(el => { if (el.type === 'checkbox') el.checked = false; else el.value = ''; });
     currentGroups = []; $('scan').hidden = true; $('letter-box').hidden = true;
     $('b-out').hidden = true; $('b-letters').replaceChildren(); bMsg(''); openCats.clear();
