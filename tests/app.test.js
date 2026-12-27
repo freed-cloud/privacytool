@@ -229,3 +229,112 @@ test('bedrijvenlijst: elke website staat er een keer in, en de personenzoekers z
   const l = await labels();
   for (const z of zoekers) assert.ok(l.includes(`"Berg" op ${z}`), `${z} ontbreekt in stap 1`);
 });
+
+const coolblue = async () => {
+  await page.click('[data-step=bedrijven]');
+  await page.fill('#b-filter', 'coolblue'); await page.check('.bq input');
+};
+test('brieven opnieuw maken: wat al verstuurd is blijft verstuurd en je eigen tekst blijft staan', async () => {
+  await coolblue();
+  await page.fill('#b-name', 'Jan'); await page.fill('#b-email', 'jan@voorbeeld.nl'); await page.click('#b-make');
+  await page.getByRole('button', { name: 'Verstuurd, zet in overzicht' }).click();
+  await page.fill('#b-filter', 'kpn'); await page.locator('.bq input').first().check(); await page.click('#b-make');
+  assert.equal(await page.textContent('#b-made'), '2');
+  assert.equal(await page.textContent('#b-sent'), '1');
+  const open = page.locator('.letter-card:not(.sent)');
+  await open.locator('input[type=email]').fill('privacy@kpn.com');
+  await open.locator('textarea').fill('Onderwerp: Eigen tekst\n\nHallo');
+  await page.click('#b-make');
+  assert.equal(await open.locator('input[type=email]').inputValue(), 'privacy@kpn.com');
+  assert.match(await open.locator('textarea').inputValue(), /Eigen tekst/);
+  await page.fill('#b-name', 'Jan Berg'); await page.click('#b-make');
+  assert.match(await open.locator('textarea').inputValue(), /Naam: Jan Berg/);
+  assert.equal(await page.textContent('#b-sent'), '1');
+});
+
+test('na herladen: bij een bedrijf dat al een verzoek kreeg staat de datum', async () => {
+  await page.evaluate(() => localStorage.setItem('vergeetmij-verzoeken', JSON.stringify([{ company: 'Coolblue', type: 'access', sent: '2026-12-01T10:00:00Z', status: 'Wacht op antwoord' }])));
+  await page.reload();
+  await coolblue(); await page.click('#b-make');
+  assert.match(await page.locator('.letter-card summary').textContent(), /Al verstuurd op 1-12-2026/);
+  await page.selectOption('#b-type', 'delete'); await page.click('#b-make');
+  assert.match(await page.locator('.letter-card summary').textContent(), /Nog versturen/);
+});
+
+test('stap 4: overzicht krijgt het bedrijf uit de brief, en een gewijzigd veld geeft een waarschuwing', async () => {
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Bedrijf A'); await page.fill('#r-name', 'Jan'); await page.fill('#r-email', 'jan@voorbeeld.nl');
+  await page.click('#make-letter');
+  await page.fill('#r-company', 'Bedrijf B');
+  assert.match(await page.textContent('#r-msg'), /nog de oude/);
+  await page.click('#track-letter');
+  assert.equal(await page.locator('#tracker td').first().textContent(), 'Bedrijf A');
+});
+
+test('verwijderverzoek vanuit de scan: brief en mailadres van het vorige bedrijf zijn weg', async () => {
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Bedrijf A'); await page.fill('#r-to', 'privacy@a.nl'); await page.click('#make-letter');
+  await page.click('[data-step=scan]'); await scan(JAN);
+  await page.locator('.q .b-found').first().click(); await page.fill('.foundbox input', 'oozo.nl');
+  await page.click('.foundbox .btn');
+  assert.equal(await page.inputValue('#r-company'), 'oozo.nl');
+  assert.equal(await page.inputValue('#r-to'), '');
+  assert.equal(await page.locator('#letter-box').isVisible(), false);
+});
+
+test('Open volgende: markeren kan meteen in de balk, en aan het eind staat er een zichtbare melding', async () => {
+  await page.evaluate(() => { window.open = () => null; });
+  await scan({ 's-user': 'jantje88' });
+  await page.click('#open-next');
+  assert.match(await page.textContent('#scan-now-label'), /Instagram: jantje88/);
+  await page.click('#now-none');
+  assert.equal(await page.textContent('#scan-done'), '1');
+  assert.equal(await page.locator('#scan-now').isVisible(), false);
+  await page.click('#open-next'); await page.click('#now-found');
+  assert.equal(await page.evaluate(() => document.activeElement.parentElement.className), 'foundbox');
+  const n = Number(await page.textContent('#scan-count'));
+  for (let i = 2; i <= n; i++) await page.click('#open-next');
+  assert.match(await page.textContent('#scan-note'), new RegExp(`Bij ${n - 2} moet je nog`));
+  assert.equal(await page.locator('#scan-now').isVisible(), false);
+});
+
+test('wissen vraagt een tweede klik: scan, vinkjes en een verzoek uit het overzicht', async () => {
+  await scan(JAN); await page.locator('.q .b-none').first().click();
+  await page.click('#reset-scan'); assert.equal(await page.textContent('#scan-done'), '1');
+  await page.click('#reset-scan'); assert.equal(await page.textContent('#scan-done'), '0');
+  await coolblue();
+  await page.click('#b-clear'); assert.equal(await page.textContent('#b-count'), '1');
+  await page.click('#b-clear'); assert.equal(await page.textContent('#b-count'), '0');
+  assert.equal(await page.textContent('#b-clear'), 'Vinkjes weghalen');
+  await page.click('[data-step=brief]'); await page.fill('#r-company', 'X'); await page.click('#make-letter'); await page.click('#track-letter');
+  const wis = page.locator('#tracker button');
+  await wis.click(); assert.equal(await wis.count(), 1);
+  await wis.click(); assert.equal(await wis.count(), 0);
+});
+
+test('ander tabblad heeft een verzoek gewist: status wijzigen raakt niet het verkeerde bedrijf', async () => {
+  const rij = (company, dag) => ({ company, type: 'access', sent: `2026-12-0${dag}T10:00:00Z`, status: 'Wacht op antwoord' });
+  await page.evaluate(l => localStorage.setItem('vergeetmij-verzoeken', JSON.stringify(l)), [rij('A', 1), rij('B', 2), rij('C', 3)]);
+  await page.reload(); await page.click('[data-step=volg]');
+  await page.evaluate(l => localStorage.setItem('vergeetmij-verzoeken', JSON.stringify(l)), [rij('B', 2), rij('C', 3)]);
+  await page.locator('#tracker select').nth(1).selectOption('Afgerond');
+  const l = await page.evaluate(() => JSON.parse(localStorage.getItem('vergeetmij-verzoeken')));
+  assert.deepEqual(l.map(r => r.company + ' ' + r.status), ['B Afgerond', 'C Wacht op antwoord']);
+});
+
+test('alles wissen zet ook Verberg uit', async () => {
+  await scan(JAN); await page.check('#hide-done');
+  await page.click('#wipe-all'); await page.click('#wipe-all');
+  await scan(JAN); await page.locator('.q .b-none').first().click();
+  assert.equal(await page.locator('.q').first().isVisible(), true);
+});
+
+test('kopiëren mislukt: de knop zegt niet dat het gelukt is', async () => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('nee')) } });
+    document.execCommand = () => false;
+  });
+  await page.click('[data-step=brief]'); await page.click('#make-letter'); await page.click('#copy-letter');
+  await page.waitForFunction(() => document.getElementById('copy-letter').textContent !== 'Kopieer');
+  assert.match(await page.textContent('#copy-letter'), /Lukt niet/);
+});

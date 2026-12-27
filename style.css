@@ -46,7 +46,7 @@
   .q{display:grid;grid-template-columns:1fr auto;gap:.3rem .8rem;align-items:center;padding:.55rem 1rem;border-top:1px solid var(--line)}
   .q a{word-break:break-word;font-size:.93rem}
   .q .eng{display:inline-block;font-size:.72rem;background:var(--accent-2);color:var(--accent);border-radius:5px;padding:.05rem .4rem;margin-right:.4rem;vertical-align:1px}
-  .q .st button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.25rem .55rem;font:inherit;font-size:.82rem;cursor:pointer;margin-left:.25rem}
+  .q .st button,.scan-now button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:.25rem .55rem;font:inherit;font-size:.82rem;cursor:pointer;margin-left:.25rem}
   .q.none{background:#f4f6f4}
   .q.none a{color:var(--muted)}
   .q.none .st .b-none{background:#dfe5e1}
@@ -55,6 +55,9 @@
   .q .foundbox{grid-column:1/-1;display:flex;gap:.5rem;flex-wrap:wrap}
   .q .foundbox input{flex:1;min-width:180px;padding:.35rem .5rem}
   .q .foundbox .btn{margin:0;padding:.35rem .8rem;font-size:.85rem}
+  .scan-now{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.3rem .8rem;margin-top:.7rem;padding:.5rem .7rem;background:var(--accent-2);border-radius:8px;font-size:.93rem;word-break:break-word}
+  .scan-now[hidden]{display:none}
+  .scan-now button{padding:.4rem .8rem}
   .found-txt{color:#a3261b}
   .hide-done .q.none{display:none}
   footer{max-width:880px;margin:0 auto;padding:0 1.25rem 3rem;color:var(--muted);font-size:.85rem}

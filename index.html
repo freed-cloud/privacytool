@@ -53,6 +53,11 @@
           <button class="btn secondary" id="export-scan">Download overzicht</button>
           <button class="btn secondary" id="reset-scan">Wis scan</button>
         </div>
+        <div id="scan-now" class="scan-now" hidden>
+          <span>Geopend: <strong id="scan-now-label"></strong></span>
+          <span class="st"><button type="button" id="now-none">Niets</button><button type="button" id="now-found">Gevonden</button></span>
+        </div>
+        <p id="scan-note" class="note" role="status" hidden></p>
         <p class="small">Werkwijze: klik op een zoekopdracht (of op <em>Open volgende</em>), bekijk de resultaten en markeer dan <em>Niets</em> of <em>Gevonden</em>. Bij <em>Gevonden</em> vul je de website in en maak je meteen een verwijderverzoek.</p>
       </div>
       <div id="scan-groups"></div>

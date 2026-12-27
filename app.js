@@ -30,6 +30,26 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   }
   function storageWarning() { $('storage-note').textContent = 'Opslaan lukt niet in deze browser; je overzicht verdwijnt als je de pagina sluit.'; }
 
+  // Wissen kan niet terug, dus vraagt de knop eerst om een tweede klik
+  function twoClicks(btn, action) {
+    const text = btn.textContent;
+    let timer = 0;
+    const reset = () => { clearTimeout(timer); timer = 0; btn.textContent = text; };
+    btn.addEventListener('click', () => {
+      if (timer) { reset(); action(); return; }
+      btn.textContent = 'Zeker weten? Klik nogmaals';
+      timer = setTimeout(reset, 4000);
+    });
+  }
+  // Kopiëren, en eerlijk zeggen als het niet lukt
+  async function copyFrom(area, btn) {
+    let ok = true;
+    try { await navigator.clipboard.writeText(area.value); }
+    catch (e) { area.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
+    btn.textContent = ok ? 'Gekopieerd ✓' : 'Lukt niet, kopieer de tekst zelf';
+    setTimeout(() => { btn.textContent = 'Kopieer'; }, ok ? 2000 : 5000);
+  }
+
   // Mailprogramma's verwachten regeleinden als CRLF (RFC 6068)
   function mailHref(to, letter, subject) {
     const m = letter.match(/^Onderwerp:[ \t]*(.*)(?:\n|$)/);
@@ -242,6 +262,14 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   if (readStore(SKEY)) saveScan(loadScan());
 
   let currentGroups = [];
+  let busy = null; // de zoekopdracht die je met Open volgende hebt geopend
+  function showBusy(item, msg) {
+    busy = item;
+    $('scan-now').hidden = !item;
+    $('scan-now-label').textContent = item ? `${item.eng}: ${item.label}` : '';
+    $('scan-note').textContent = msg || '';
+    $('scan-note').hidden = !msg;
+  }
 
   function renderScan(keepOpen) {
     const st = loadScan();
@@ -266,6 +294,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
         if (s.status) done++;
         const row = document.createElement('div');
         row.className = 'q' + (s.status ? ' ' + s.status : '');
+        row.dataset.url = item.url;
         const a = document.createElement('a');
         a.href = item.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
         const eng = document.createElement('span'); eng.className = 'eng'; eng.textContent = item.eng;
@@ -285,7 +314,11 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
           inp.value = s.site || '';
           inp.oninput = () => changeScan(item.url, { site: inp.value });
           const go = document.createElement('button'); go.className = 'btn'; go.textContent = 'Maak verwijderverzoek';
-          go.onclick = () => { $('r-company').value = inp.value || ''; $('r-type').value = 'delete'; show('brief'); $('r-company').focus(); };
+          go.onclick = () => {
+            // Een brief en mailadres van een vorig bedrijf mogen niet blijven staan
+            current = null; $('letter-box').hidden = true; $('r-msg').hidden = true; $('r-to').value = '';
+            $('r-company').value = inp.value || ''; $('r-type').value = 'delete'; show('brief'); $('r-company').focus();
+          };
           fb.append(inp, go);
           row.append(fb);
         }
@@ -309,6 +342,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   }
   function setStatus(url, status) {
     changeScan(url, { status });
+    if (busy && busy.url === url && status) showBusy(null);
     // De lijst wordt opnieuw opgebouwd: zet de focus terug op dezelfde knop (toetsenbord)
     const btns = () => [...$('scan-groups').querySelectorAll('.st button')];
     const at = btns().indexOf(document.activeElement);
@@ -328,6 +362,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     }
     alertBox('');
     currentGroups = buildScan(d);
+    showBusy(null);
     $('scan').hidden = false;
     renderScan();
     $('scan').scrollIntoView({ behavior: 'smooth' });
@@ -343,12 +378,29 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   $('open-next').addEventListener('click', () => {
     const st = loadScan();
     const next = allItems().find(i => !(statusOf(st, i.url).status || statusOf(st, i.url).opened));
-    if (!next) { alertBox('Alle zoekopdrachten zijn geopend. Markeer ze nog als Niets of Gevonden.'); return; }
+    if (!next) {
+      const open = allItems().filter(i => !statusOf(st, i.url).status).length;
+      showBusy(null, open ? `Alle zoekopdrachten zijn geopend. Bij ${open} moet je nog Niets of Gevonden kiezen.` : 'Klaar: je hebt alle zoekopdrachten gecontroleerd.');
+      return;
+    }
     window.open(next.url, '_blank', 'noopener,noreferrer');
     markOpened(next.url);
+    showBusy(next);
+  });
+  $('now-none').addEventListener('click', () => { if (busy) setStatus(busy.url, 'none'); });
+  $('now-found').addEventListener('click', () => {
+    if (!busy) return;
+    const url = busy.url;
+    setStatus(url, 'found');
+    // Naar de regel zelf, want daar vul je de website in
+    const row = [...$('scan-groups').querySelectorAll('.q')].find(r => r.dataset.url === url);
+    if (!row) return;
+    row.closest('details').open = true;
+    row.scrollIntoView({ block: 'center' });
+    row.querySelector('.foundbox input').focus({ preventScroll: true });
   });
   $('hide-done').addEventListener('change', e => $('scan-groups').classList.toggle('hide-done', e.target.checked));
-  $('reset-scan').addEventListener('click', () => { clearStore([SKEY]); renderScan(true); });
+  twoClicks($('reset-scan'), () => { clearStore([SKEY]); showBusy(null); renderScan(true); });
   $('export-scan').addEventListener('click', () => {
     const st = loadScan();
     const lines = ['Vergeet Mij – overzicht deep scan', new Date().toLocaleString('nl-NL'), ''];
@@ -403,7 +455,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
 
   let current = null;
   $('make-letter').addEventListener('click', () => {
-    current = buildLetter();
+    current = { ...buildLetter(), company: val('r-company'), type: $('r-type').value };
     $('letter').value = 'Onderwerp: ' + current.subject + '\n\n' + current.body;
     $('letter-box').hidden = false;
     const compleet = val('r-company') && val('r-name') && val('r-email');
@@ -416,11 +468,13 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   }
   $('letter').addEventListener('input', updateMailLink);
   $('r-to').addEventListener('input', () => current && updateMailLink());
-  $('copy-letter').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('letter').value); $('copy-letter').textContent = 'Gekopieerd ✓'; }
-    catch(e){ $('letter').select(); document.execCommand('copy'); $('copy-letter').textContent = 'Gekopieerd ✓'; }
-    setTimeout(() => $('copy-letter').textContent = 'Kopieer', 2000);
-  });
+  $('copy-letter').addEventListener('click', () => copyFrom($('letter'), $('copy-letter')));
+  // De brief verandert niet vanzelf mee, want je kunt er zelf iets in hebben aangepast
+  ['r-type', 'r-company', 'r-name', 'r-email', 'r-extra'].forEach(id => $(id).addEventListener('input', () => {
+    if (!current) return;
+    $('r-msg').textContent = 'Je hebt iets gewijzigd. De brief hieronder is nog de oude. Klik op Maak brief voor een nieuwe.';
+    $('r-msg').hidden = false;
+  }));
 
   // ---------- Stap 5: tracker ----------
   const KEY = 'vergeetmij-verzoeken';
@@ -458,10 +512,17 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       const sel = document.createElement('select');
       STATUSES.forEach(s => { const o = document.createElement('option'); o.textContent = s; sel.appendChild(o); });
       sel.value = status;
-      sel.addEventListener('change', () => { const l = load(); l[i].status = sel.value; save(l); render(); });
+      // Regel opnieuw opzoeken: een ander tabblad kan het overzicht intussen hebben veranderd
+      const change = fn => {
+        const l = load(), same = x => !!x && x.sent === r.sent && x.company === r.company && x.type === r.type;
+        const at = same(l[i]) ? i : l.findIndex(same);
+        if (at >= 0) { fn(l, at); save(l); }
+        render();
+      };
+      sel.addEventListener('change', () => change((l, at) => { l[at].status = sel.value; }));
       const tdSel = document.createElement('td'); tdSel.appendChild(sel); tr.appendChild(tdSel);
       const del = document.createElement('button'); del.className = 'btn secondary nomargin'; del.textContent = 'Wis';
-      del.addEventListener('click', () => { const l = load(); l.splice(i, 1); save(l); render(); });
+      twoClicks(del, () => change((l, at) => l.splice(at, 1)));
       const tdDel = document.createElement('td'); tdDel.appendChild(del); tr.appendChild(tdDel);
       // Kolomnaam per cel, voor de weergave op een telefoon
       ['Bedrijf', 'Soort', 'Verstuurd', 'Uiterlijk antwoord', 'Status'].forEach((n, k) => { tr.children[k].dataset.label = n; });
@@ -564,7 +625,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   }
 
   $('b-filter').addEventListener('input', renderB);
-  $('b-clear').addEventListener('click', () => { const s = loadB(); s.selected = []; saveB(s); renderB(); });
+  twoClicks($('b-clear'), () => { const s = loadB(); s.selected = []; saveB(s); renderB(); });
 
   function addCustom() {
     const n = $('b-custom').value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
@@ -591,9 +652,14 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     if (!chosen.length) { bMsg('Vink eerst minimaal één bedrijf aan.'); return; }
     const base = { type: $('b-type').value, name: val('b-name'), email: val('b-email'), extra: val('b-extra') };
     bMsg(base.name && base.email ? '' : 'Let op: vul je naam en e-mailadres in, anders staan er nog [haakjes] in de brieven.');
+    // Wat je al had blijft: verstuurde verzoeken, mailadressen, en je eigen aanpassingen als de brief zelf gelijk is
+    const old = new Map(batch.map(b => [b.item.id, b])), tracked = load();
     batch = chosen.map(i => {
-      const company = shortName(i.name);
-      return { item: i, company, type: base.type, letter: letterFor({ ...base, company }), to: '', sent: false };
+      const company = shortName(i.name), prev = old.get(i.id);
+      if (prev && prev.sent && prev.type === base.type && tracked.some(r => r.sent === prev.sent && r.company === prev.company)) return prev;
+      const letter = letterFor({ ...base, company });
+      const auto = 'Onderwerp: ' + letter.subject + '\n\n' + letter.body;
+      return { item: i, company, type: base.type, letter, auto, text: prev && prev.auto === auto ? prev.text : auto, to: prev ? prev.to : '', sent: '' };
     });
     renderLetters();
     $('b-out').hidden = false;
@@ -603,13 +669,17 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   function renderLetters() {
     const box = $('b-letters');
     box.replaceChildren();
+    const tracked = load(), first = batch.findIndex(b => !b.sent);
     batch.forEach((b, idx) => {
       const det = document.createElement('details');
       det.className = 'group letter-card' + (b.sent ? ' sent' : '');
-      if (idx === 0) det.open = true;
+      if (idx === first) det.open = true;
       const sum = document.createElement('summary');
       const t = document.createElement('span'); t.textContent = b.company;
       const s = document.createElement('span'); s.className = 'small'; s.textContent = b.sent ? 'Verstuurd ✓' : 'Nog versturen';
+      // Eerder al verstuurd (bijvoorbeeld voor je de pagina opnieuw opende)? Dan niet per ongeluk nog een keer
+      const before = b.sent ? null : tracked.filter(r => r.company === b.company && r.type === b.type && !isNaN(new Date(r.sent))).pop();
+      if (before) s.textContent = `Al verstuurd op ${new Date(before.sent).toLocaleDateString('nl-NL')}`;
       sum.append(t, s);
 
       const inner = document.createElement('div'); inner.className = 'card-inner';
@@ -619,33 +689,30 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       lt.textContent = '2. E-mailadres privacy-afdeling (gebruikt het bedrijf een formulier, kopieer dan de brief en plak hem daarin)';
       const to = document.createElement('input'); to.id = `b-to-${idx}`; to.type = 'email'; to.maxLength = 120; to.placeholder = 'privacy@bedrijf.nl'; to.value = b.to;
       const ll = document.createElement('label'); ll.htmlFor = `b-letter-${idx}`; ll.textContent = '3. Je brief (je kunt hem nog aanpassen)';
-      const ta = document.createElement('textarea'); ta.id = `b-letter-${idx}`; ta.value = 'Onderwerp: ' + b.letter.subject + '\n\n' + b.letter.body;
+      const ta = document.createElement('textarea'); ta.id = `b-letter-${idx}`; ta.value = b.text;
       const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn'; copy.textContent = 'Kopieer';
       const mail = document.createElement('a'); mail.className = 'btn secondary'; mail.textContent = 'Open in mailprogramma';
       const done = document.createElement('button'); done.type = 'button'; done.className = 'btn secondary';
-      const setDone = () => { done.textContent = b.sent ? 'In je overzicht ✓' : 'Verstuurd, zet in overzicht'; done.disabled = b.sent; };
+      const setDone = () => { done.textContent = b.sent ? 'In je overzicht ✓' : 'Verstuurd, zet in overzicht'; done.disabled = !!b.sent; };
       setDone();
 
       const note = document.createElement('p'); note.className = 'small'; note.setAttribute('role', 'status');
       const upd = () => {
-        b.to = to.value.trim();
+        b.to = to.value.trim(); b.text = ta.value;
         setMail(mail, note, b.to, ta.value, b.letter.subject);
       };
       to.addEventListener('input', upd);
       ta.addEventListener('input', upd);
       upd();
 
-      copy.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand('copy'); }
-        copy.textContent = 'Gekopieerd ✓';
-        setTimeout(() => { copy.textContent = 'Kopieer'; }, 2000);
-      });
+      copy.addEventListener('click', () => copyFrom(ta, copy));
       done.addEventListener('click', () => {
         if (b.sent) return;
         const list = load();
-        list.push({ company: b.company, type: b.type, sent: new Date().toISOString(), status: STATUSES[0] });
+        b.sent = new Date().toISOString();
+        list.push({ company: b.company, type: b.type, sent: b.sent, status: STATUSES[0] });
         save(list); render();
-        b.sent = true; setDone();
+        setDone();
         det.classList.add('sent'); s.textContent = 'Verstuurd ✓';
         updateBatchCounts();
       });
@@ -663,11 +730,10 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
 
   $('b-download').addEventListener('click', () => {
     const lines = ['Vergeet Mij: AVG-verzoeken', new Date().toLocaleString('nl-NL'), ''];
-    batch.forEach((b, i) => {
-      const ta = $(`b-letter-${i}`);
+    batch.forEach(b => {
       lines.push('==================================================', b.company, 'Privacypagina zoeken: ' + privacyUrl(b.item));
       if (b.to) lines.push('E-mailadres privacy-afdeling: ' + b.to);
-      lines.push('', ta ? ta.value : 'Onderwerp: ' + b.letter.subject + '\n\n' + b.letter.body, '');
+      lines.push('', b.text, '');
     });
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vergeet-mij-verzoeken.txt'; a.click();
@@ -680,6 +746,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     clearStore([KEY, SKEY, BKEY]);
     batch = []; current = null;
     document.querySelectorAll('input, textarea').forEach(el => { if (el.type === 'checkbox') el.checked = false; else el.value = ''; });
+    $('scan-groups').classList.remove('hide-done'); showBusy(null); alertBox(''); $('r-msg').hidden = true;
     currentGroups = []; $('scan').hidden = true; $('letter-box').hidden = true;
     $('b-out').hidden = true; $('b-letters').replaceChildren(); bMsg(''); openCats.clear();
     render(); renderB(); confirmWipe.armed = false;
@@ -688,8 +755,9 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   const confirmWipe = { armed: false };
 
   $('track-letter').addEventListener('click', () => {
+    if (!current) return;
     const l = load();
-    l.push({company: val('r-company') || 'Onbekend bedrijf', type: $('r-type').value, sent: new Date().toISOString(), status: 'Wacht op antwoord'});
+    l.push({company: current.company || 'Onbekend bedrijf', type: current.type, sent: new Date().toISOString(), status: 'Wacht op antwoord'});
     save(l); render(); show('volg');
   });
   render();
