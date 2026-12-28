@@ -113,11 +113,11 @@ const volgRij = async (sent, nu) => {
   return page.locator('#tracker td').nth(3).textContent();
 };
 test('termijn: 31 januari plus een maand is eind februari', async () => {
-  assert.equal(await volgRij('2027-01-31T12:00:00+01:00', '2027-02-01T12:00:00+01:00'), '28-2-2027');
+  assert.equal(await volgRij('2028-01-31T12:00:00+01:00', '2028-02-01T12:00:00+01:00'), '29-2-2028');
 });
 test('termijn: op de laatste dag nog niet verlopen, de dag erna wel', async () => {
-  assert.equal(await volgRij('2027-03-10T09:00:00+01:00', '2027-04-10T20:00:00+02:00'), '10-4-2027');
-  assert.equal(await volgRij('2027-03-10T09:00:00+01:00', '2027-04-11T08:00:00+02:00'), '10-4-2027 (verlopen)');
+  assert.equal(await volgRij('2027-03-09T09:00:00+01:00', '2027-04-09T20:00:00+02:00'), '9-4-2027');
+  assert.equal(await volgRij('2027-03-09T09:00:00+01:00', '2027-04-10T08:00:00+02:00'), '9-4-2027 (verlopen)');
 });
 
 test('beschadigd overzicht: verzoek toevoegen werkt nog', async () => {
@@ -337,4 +337,64 @@ test('kopiëren mislukt: de knop zegt niet dat het gelukt is', async () => {
   await page.click('[data-step=brief]'); await page.click('#make-letter'); await page.click('#copy-letter');
   await page.waitForFunction(() => document.getElementById('copy-letter').textContent !== 'Kopieer');
   assert.match(await page.textContent('#copy-letter'), /Lukt niet/);
+});
+
+test('termijn: eindigt hij in het weekend, dan telt de maandag erna', async () => {
+  assert.equal(await volgRij('2027-03-10T09:00:00+01:00', '2027-04-12T20:00:00+02:00'), '12-4-2027'); // zaterdag
+  assert.equal(await volgRij('2027-03-11T09:00:00+01:00', '2027-04-13T08:00:00+02:00'), '12-4-2027 (verlopen)'); // zondag
+});
+
+test('termijn: verlengd door het bedrijf geeft drie maanden, en verloopt daarna wel', async () => {
+  await volgRij('2027-03-09T09:00:00+01:00', '2027-04-20T12:00:00+02:00');
+  await page.click('[data-step=volg]');
+  await page.locator('#tracker select').selectOption('Verlengd door bedrijf');
+  assert.equal(await page.locator('#tracker td').nth(3).textContent(), '9-6-2027');
+  await page.clock.setFixedTime(new Date('2027-06-10T08:00:00+02:00'));
+  await page.reload();
+  assert.equal(await page.locator('#tracker select').inputValue(), 'Verlengd door bedrijf');
+  assert.equal(await page.locator('#tracker td').nth(3).textContent(), '9-6-2027 (verlopen)');
+});
+
+const zoekt = () => page.$$eval('.q a', as => as.map(a => a.querySelector('.eng').textContent + ' ' + (new URL(a.href).searchParams.get('q') || '')));
+test('telefoon: Bing, DuckDuckGo en personenzoekers zoeken op het gewone nummer, hoe je het ook invult', async () => {
+  for (const nr of ['0612345678', '06-12345678', '+31 6 12345678']) {
+    await scan({ 's-phone': nr });
+    const q = await zoekt();
+    assert.ok(q.includes('Bing "0612345678" OR "+31612345678"'), nr + ': ' + q.join(' | '));
+    assert.ok(q.includes('DuckDuckGo "0612345678"'), nr);
+    assert.ok(q.some(x => x.startsWith('Google "0612345678" (site:')), nr);
+  }
+});
+
+test('buitenlands nummer of tekst zonder nummer zoekt nooit op "undefined"', async () => {
+  await scan({ 's-phone': '+49 151 12345678, geen' });
+  const q = await zoekt();
+  assert.ok(q.includes('Bing "+4915112345678"'));
+  assert.ok(!q.some(x => /undefined|geen/.test(x)), q.join(' | '));
+  assert.match(await page.textContent('#scan-msg'), /overgeslagen: geen/);
+});
+
+test('meisjesnaam met tussenvoegsel wordt met de voornaam gezocht, een volledige naam blijft heel', async () => {
+  await scan({ 's-first': 'Anna', 's-last': 'Berg', 's-alt': 'van Dijk, Annie Bakker' });
+  const l = await labels();
+  assert.ok(l.includes('"Anna van Dijk"') && l.includes('"Annie Bakker"'));
+  assert.ok(!l.includes('"van Dijk"') && !l.includes('"Anna Annie Bakker"'));
+});
+
+test('Enter in een veld start de scan', async () => {
+  await page.fill('#s-last', 'Berg'); await page.press('#s-last', 'Enter');
+  assert.equal(await page.locator('#scan').isVisible(), true);
+});
+
+test('stap 4: hetzelfde verzoek komt niet dubbel in het overzicht, en een oud verzoek geeft een waarschuwing', async () => {
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Bedrijf A'); await page.fill('#r-name', 'Jan'); await page.fill('#r-email', 'jan@voorbeeld.nl');
+  await page.click('#make-letter'); await page.click('#track-letter');
+  await page.click('[data-step=brief]');
+  assert.equal(await page.locator('#track-letter').isDisabled(), true);
+  await page.click('#make-letter');
+  assert.match(await page.textContent('#r-msg'), /Bedrijf A kreeg al/);
+  assert.equal(await page.locator('#track-letter').isDisabled(), false);
+  await page.selectOption('#r-type', 'access'); await page.click('#make-letter');
+  assert.equal(await page.locator('#r-msg').isVisible(), false);
 });

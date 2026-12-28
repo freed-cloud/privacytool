@@ -15,6 +15,10 @@ Bovenste open taak eerst. Afgevinkt = klaar en in een pull request.
 - [x] Twee tabbladen open: Wis of een andere status kon bij het verkeerde bedrijf terechtkomen.
 - [x] Open volgende deed aan het eind niets zichtbaars: de melding stond boven aan de pagina.
 - [x] Kopieer zei altijd Gekopieerd, ook als het mislukte. Alles wissen liet Verberg stil aan staan.
+- [x] Telefoonnummer ingevuld als 0612345678: Bing, DuckDuckGo en de personenzoekers zochten alleen op +31612345678. Bij een buitenlands nummer of tekst zochten ze op "undefined".
+- [x] Meisjesnaam met tussenvoegsel ("van Dijk") werd los gezocht, zonder voornaam.
+- [x] Termijn die in het weekend eindigt loopt door tot maandag (EDPB-richtsnoeren 01/2022, punt 161). Status Verlengd door bedrijf geeft drie maanden.
+- [x] Stap 4: twee keer op Zet in mijn overzicht klikken gaf twee regels, en er was geen waarschuwing als een bedrijf al zo'n verzoek kreeg.
 
 ## 2. Betrouwbaarheid
 
@@ -23,8 +27,10 @@ Bovenste open taak eerst. Afgevinkt = klaar en in een pull request.
 - [x] Maillink langer dan ongeveer 2000 tekens doet op Windows niets. Een lange brief gaat nu naar het klembord, met uitleg.
 - [ ] De websites zelf openen: is alleen via zoekresultaten nagekeken, niet per bedrijf. Bedrijven die niet los zijn nagezocht staan in het pull request.
 - [x] Wis scan, Vinkjes weghalen en Wis in het overzicht vragen een tweede klik, want terughalen kan niet.
-- [ ] Link naar de Autoriteit Persoonsgegevens in stap 3 (`/themas/beveiliging/datalekken`) in een browser openen. Er is ook een pagina speciaal voor slachtoffers; op 27 december alleen het Engelse adres teruggevonden (`/en/themes/security/data-breaches/victim-of-a-data-breach`), het nieuwe Nederlandse adres nog niet.
+- [ ] Link naar de Autoriteit Persoonsgegevens in stap 3 (`/themas/beveiliging/datalekken`) in een browser openen. Er is ook een pagina speciaal voor slachtoffers; op 27 december alleen het Engelse adres teruggevonden (`/en/themes/security/data-breaches/victim-of-a-data-breach`), het nieuwe Nederlandse adres nog niet. Op 28 december weigerde de site onze aanvragen, dus nog steeds niet nagekeken.
 - [ ] Maillink op Windows en telefoon met de hand proberen.
+- [x] De tests draaien nu ook op GitHub bij elk pull request.
+- [ ] Feestdagen tellen niet mee in de termijn. Dat staat er nu bij; zelf uitrekenen kan later.
 
 ## 3. Afwerking
 

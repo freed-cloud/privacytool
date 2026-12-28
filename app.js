@@ -5,7 +5,10 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   // ---------- Navigatie ----------
   const buttons = document.querySelectorAll('nav.steps button');
   function show(n){
-    buttons.forEach(b => b.classList.toggle('active', b.dataset.step == n));
+    buttons.forEach(b => {
+      b.classList.toggle('active', b.dataset.step === n);
+      if (b.dataset.step === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
     document.querySelectorAll('section.step').forEach(s => s.classList.toggle('active', s.id === 'step-' + n));
   }
   buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.step)));
@@ -86,7 +89,11 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
 
   // Naamvarianten: "Jan van der Berg", "J. van der Berg", "van der Berg, Jan", "Jan Berg".
   // Een los woord bij Andere namen kan een voornaam of een meisjesnaam zijn, dus allebei proberen.
+  // Zo ook een meisjesnaam met tussenvoegsel ("van Dijk"): dat is geen volledige naam.
+  const TUSSEN = /^(van|von|de|den|der|het|ter|ten|te|op|in|aan|bij|uit|['’][ts])\s/i;
   function nameVariants(first, last, alts) {
+    const isFull = a => a.includes(' ') && !TUSSEN.test(a);
+    const surnames = alts.filter(a => !isFull(a)); // een los woord, of tussenvoegsel plus achternaam
     const v = [];
     const parts = last.split(/\s+/).filter(Boolean);
     const core = parts[parts.length - 1] || '';
@@ -101,18 +108,22 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       } else v.push(f);
     });
     if (last && !firsts.length) v.push(last);
-    if (first && last) alts.filter(a => !a.includes(' ')).forEach(a => v.push(`${first} ${a}`));
-    alts.filter(a => a.includes(' ')).forEach(a => v.push(a)); // volledige alternatieve naam
+    if (first && last) surnames.forEach(a => v.push(`${first} ${a}`));
+    alts.filter(a => isFull(a) || (!first && a.includes(' '))).forEach(a => v.push(a)); // volledige alternatieve naam
     return uniq(v);
   }
 
   // Telefoonvarianten: 0612345678, 06-12345678, 06 12345678, +31612345678, +31 6 12345678, 0031612345678
-  function phoneVariants(p) {
-    let d = p.replace(/[^\d+]/g, '');
+  const digits = p => p.replace(/[^\d+]/g, '');
+  function plainPhone(p) {
+    let d = digits(p);
     if (d.startsWith('+31')) d = '0' + d.slice(3);
     if (d.startsWith('0031')) d = '0' + d.slice(4);
     d = d.replace(/^00(?=[1-9]\d{8}$)/, '0'); // +31 (0)6 ...
-    const out = [p.trim(), d];
+    return d;
+  }
+  function phoneVariants(p) {
+    const d = plainPhone(p), out = [p.trim(), d];
     if (/^0\d{9}$/.test(d)) {
       const intl = '+31' + d.slice(1);
       out.push(intl, '0031' + d.slice(1));
@@ -206,10 +217,11 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       const g = group('Telefoonnummers', 'Elk nummer in meerdere schrijfwijzen, want sites noteren nummers verschillend.');
       d.phones.forEach(p => {
         phoneVariants(p).forEach(v => add(g, `"${v}"`, ENGINES.Google(`"${v}"`), 'Google'));
-        const pv = phoneVariants(p);
-        add(g, `"${pv[1]}" in Bing`, ENGINES.Bing(`"${pv[1]}" OR "${pv[2] || pv[1]}"`), 'Bing');
-        add(g, `"${pv[1]}" in DuckDuckGo`, ENGINES.DuckDuckGo(`"${pv[1]}"`), 'DuckDuckGo');
-        add(g, `${pv[1]} op personenzoekers`, ENGINES.Google(`"${pv[1]}" (${NL_PEOPLE.map(s => 'site:' + s).join(' OR ')})`), 'Google');
+        // Hier het gewone nummer (0612345678), hoe je het ook hebt ingevuld
+        const nr = plainPhone(p), intl = /^0\d{9}$/.test(nr) ? ` OR "+31${nr.slice(1)}"` : '';
+        add(g, `"${nr}" in Bing`, ENGINES.Bing(`"${nr}"${intl}`), 'Bing');
+        add(g, `"${nr}" in DuckDuckGo`, ENGINES.DuckDuckGo(`"${nr}"`), 'DuckDuckGo');
+        add(g, `${nr} op personenzoekers`, ENGINES.Google(`"${nr}" (${NL_PEOPLE.map(s => 'site:' + s).join(' OR ')})`), 'Google');
       });
     }
 
@@ -357,16 +369,24 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       cities: list(val('s-city')), emails: list(val('s-email')), phones: list(val('s-phone')),
       users: list(val('s-user')).map(u => u.replace(/^@/, '')), orgs: list(val('s-org'))
     };
+    // Tekst zonder echt nummer erin geeft alleen onzin-zoekopdrachten
+    const wrong = d.phones.filter(p => digits(p).length < 6);
+    d.phones = d.phones.filter(p => !wrong.includes(p));
+    const skipped = wrong.length ? `Geen telefoonnummer, dus overgeslagen: ${wrong.join(', ')}.` : '';
     if (!d.first && !d.last && !d.emails.length && !d.phones.length && !d.users.length) {
-      alertBox('Vul minimaal je naam, een e-mailadres, telefoonnummer of gebruikersnaam in.'); return;
+      alertBox(`${skipped} Vul minimaal je naam, een e-mailadres, telefoonnummer of gebruikersnaam in.`.trim()); return;
     }
-    alertBox('');
+    alertBox(skipped);
     currentGroups = buildScan(d);
     showBusy(null);
     $('scan').hidden = false;
     renderScan();
     $('scan').scrollIntoView({ behavior: 'smooth' });
   });
+
+  document.querySelectorAll('#step-scan .row input').forEach(el => el.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) $('make-searches').click();
+  }));
 
   function alertBox(msg) {
     let n = $('scan-msg');
@@ -454,13 +474,18 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   }
 
   let current = null;
+  const TRACK = $('track-letter').textContent;
   $('make-letter').addEventListener('click', () => {
     current = { ...buildLetter(), company: val('r-company'), type: $('r-type').value };
     $('letter').value = 'Onderwerp: ' + current.subject + '\n\n' + current.body;
     $('letter-box').hidden = false;
     const compleet = val('r-company') && val('r-name') && val('r-email');
-    $('r-msg').textContent = compleet ? '' : 'Let op: vul de naam van het bedrijf, je naam en je e-mailadres in, anders staan er nog [haakjes] in de brief.';
-    $('r-msg').hidden = !!compleet;
+    // Eerder al verstuurd? Dan niet per ongeluk nog een keer
+    const before = sentBefore(current.company, current.type);
+    $('r-msg').textContent = !compleet ? 'Let op: vul de naam van het bedrijf, je naam en je e-mailadres in, anders staan er nog [haakjes] in de brief.'
+      : before ? `Let op: ${current.company} kreeg al zo'n verzoek op ${new Date(before.sent).toLocaleDateString('nl-NL')}. Kijk in stap 5.` : '';
+    $('r-msg').hidden = !$('r-msg').textContent;
+    $('track-letter').disabled = false; $('track-letter').textContent = TRACK;
     updateMailLink();
   });
   function updateMailLink(){
@@ -480,15 +505,25 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   const KEY = 'vergeetmij-verzoeken';
   function load(){ const l = readStore(KEY); return Array.isArray(l) ? l.filter(isObj) : []; }
   function save(list){ writeStore(KEY, list); }
+  function sentBefore(company, type) {
+    const same = r => String(r.company).toLowerCase() === company.toLowerCase() && r.type === type && !isNaN(new Date(r.sent));
+    return company ? load().filter(same).pop() : undefined;
+  }
   const typeLabel = {delete:'Verwijderen', access:'Inzage', both:'Inzage + verwijderen'};
 
-  // Eén maand later, uiterlijk aan het eind van die dag. Bestaat de dag niet (31 januari), dan de laatste dag van de maand.
-  function dueDate(sent) {
-    const last = new Date(sent.getFullYear(), sent.getMonth() + 2, 0).getDate();
-    return new Date(sent.getFullYear(), sent.getMonth() + 1, Math.min(sent.getDate(), last), 23, 59, 59);
+  // Een maand later (of drie bij een verlenging), uiterlijk aan het eind van die dag. Bestaat de dag niet (31 januari),
+  // dan de laatste dag van de maand. Valt die in het weekend, dan telt de maandag erna (EDPB-richtsnoeren 01/2022, punt 161).
+  // Feestdagen rekent de tool niet mee; dat staat in de uitleg bij stap 5.
+  function dueDate(sent, months) {
+    const last = new Date(sent.getFullYear(), sent.getMonth() + months + 1, 0).getDate();
+    const due = new Date(sent.getFullYear(), sent.getMonth() + months, Math.min(sent.getDate(), last), 23, 59, 59);
+    const day = due.getDay();
+    if (day === 6 || day === 0) due.setDate(due.getDate() + (day === 6 ? 2 : 1));
+    return due;
   }
 
-  const STATUSES = ['Wacht op antwoord', 'Afgerond', 'Geweigerd', 'Klacht ingediend'];
+  const EXTENDED = 'Verlengd door bedrijf';
+  const STATUSES = ['Wacht op antwoord', EXTENDED, 'Afgerond', 'Geweigerd', 'Klacht ingediend'];
   const cell = (tr, text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
 
   function render(){
@@ -501,9 +536,9 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     items.forEach((r, i) => {
       const sent = new Date(r.sent);
       if (isNaN(sent)) return; // beschadigde invoer overslaan
-      const due = dueDate(sent);
       const status = STATUSES.includes(r.status) ? r.status : STATUSES[0];
-      const late = status === STATUSES[0] && now > due;
+      const due = dueDate(sent, status === EXTENDED ? 3 : 1);
+      const late = (status === STATUSES[0] || status === EXTENDED) && now > due;
       const tr = document.createElement('tr');
       cell(tr, String(r.company || 'Onbekend bedrijf').slice(0, 200));
       cell(tr, typeLabel[r.type] || 'Onbekend');
@@ -669,7 +704,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   function renderLetters() {
     const box = $('b-letters');
     box.replaceChildren();
-    const tracked = load(), first = batch.findIndex(b => !b.sent);
+    const first = batch.findIndex(b => !b.sent);
     batch.forEach((b, idx) => {
       const det = document.createElement('details');
       det.className = 'group letter-card' + (b.sent ? ' sent' : '');
@@ -678,7 +713,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       const t = document.createElement('span'); t.textContent = b.company;
       const s = document.createElement('span'); s.className = 'small'; s.textContent = b.sent ? 'Verstuurd ✓' : 'Nog versturen';
       // Eerder al verstuurd (bijvoorbeeld voor je de pagina opnieuw opende)? Dan niet per ongeluk nog een keer
-      const before = b.sent ? null : tracked.filter(r => r.company === b.company && r.type === b.type && !isNaN(new Date(r.sent))).pop();
+      const before = b.sent ? null : sentBefore(b.company, b.type);
       if (before) s.textContent = `Al verstuurd op ${new Date(before.sent).toLocaleDateString('nl-NL')}`;
       sum.append(t, s);
 
@@ -759,6 +794,8 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     const l = load();
     l.push({company: current.company || 'Onbekend bedrijf', type: current.type, sent: new Date().toISOString(), status: 'Wacht op antwoord'});
     save(l); render(); show('volg');
+    // Een tweede klik zou hetzelfde verzoek dubbel in het overzicht zetten
+    $('track-letter').disabled = true; $('track-letter').textContent = 'In je overzicht ✓';
   });
   render();
   renderB();
