@@ -30,7 +30,11 @@ Bovenste open taak eerst. Afgevinkt = klaar en in een pull request.
 - [ ] Link naar de Autoriteit Persoonsgegevens in stap 3 (`/themas/beveiliging/datalekken`) in een browser openen. Er is ook een pagina speciaal voor slachtoffers; op 27 december alleen het Engelse adres teruggevonden (`/en/themes/security/data-breaches/victim-of-a-data-breach`), het nieuwe Nederlandse adres nog niet. Op 28 december weigerde de site onze aanvragen, dus nog steeds niet nagekeken.
 - [ ] Maillink op Windows en telefoon met de hand proberen.
 - [x] De tests draaien nu ook op GitHub bij elk pull request.
-- [ ] Feestdagen tellen niet mee in de termijn. Dat staat er nu bij; zelf uitrekenen kan later.
+- [x] Feestdagen telden niet mee in de termijn: een verzoek van 1 december stond op 2 januari al op verlopen, terwijl het bedrijf tot maandag 4 januari heeft. Nu tellen de feestdagen uit de Algemene termijnenwet mee.
+- [x] Bleef de pagina open staan, dan bleef het overzicht in stap 5 op de stand van gisteren, en zag je niet wat je in een ander tabblad had toegevoegd.
+- [x] Na Wis al mijn gegevens zat de brief met je naam en e-mailadres nog in de verborgen mailknop, tot je de pagina sloot.
+- [x] KopieID-app en Mozilla Monitor bestaan nog (30 december 2026, via Rijksoverheid en Mozilla).
+- [ ] Vraagt een bedrijf om bewijs wie je bent, dan staat de termijn stil. Dat staat er nu bij, maar je kunt het niet aangeven in het overzicht.
 
 ## 3. Afwerking
 

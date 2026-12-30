@@ -512,14 +512,30 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   const typeLabel = {delete:'Verwijderen', access:'Inzage', both:'Inzage + verwijderen'};
 
   // Een maand later (of drie bij een verlenging), uiterlijk aan het eind van die dag. Bestaat de dag niet (31 januari),
-  // dan de laatste dag van de maand. Valt die in het weekend, dan telt de maandag erna (EDPB-richtsnoeren 01/2022, punt 161).
-  // Feestdagen rekent de tool niet mee; dat staat in de uitleg bij stap 5.
+  // dan de laatste dag van de maand. Valt die in het weekend of op een feestdag, dan telt de eerste werkdag erna
+  // (EDPB-richtsnoeren 01/2022, punt 161, en Verordening 1182/71, artikel 3 lid 4).
   function dueDate(sent, months) {
     const last = new Date(sent.getFullYear(), sent.getMonth() + months + 1, 0).getDate();
     const due = new Date(sent.getFullYear(), sent.getMonth() + months, Math.min(sent.getDate(), last), 23, 59, 59);
-    const day = due.getDay();
-    if (day === 6 || day === 0) due.setDate(due.getDate() + (day === 6 ? 2 : 1));
+    while (!isWorkday(due)) due.setDate(due.getDate() + 1);
     return due;
+  }
+  // Nederlandse feestdagen uit artikel 3 van de Algemene termijnenwet. Eerste paasdag en eerste pinksterdag zijn altijd zondag.
+  const FIXED = ['1-1', '27-4', '5-5', '25-12', '26-12']; // is Koningsdag op zaterdag 26 april, dan is dat al weekend
+  const EASTER = [-2, 1, 39, 50]; // Goede Vrijdag, tweede paasdag, Hemelvaart, tweede pinksterdag: dagen vanaf Pasen
+  function easter(y) { // methode van Meeus/Jones/Butcher
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30;
+    const l = (32 + 2 * e + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const n = h + l - 7 * m + 114;
+    return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1);
+  }
+  function isWorkday(d) {
+    if (d.getDay() === 0 || d.getDay() === 6 || FIXED.includes(`${d.getDate()}-${d.getMonth() + 1}`)) return false;
+    return !EASTER.some(days => {
+      const f = easter(d.getFullYear()); f.setDate(f.getDate() + days);
+      return f.getMonth() === d.getMonth() && f.getDate() === d.getDate();
+    });
   }
 
   const EXTENDED = 'Verlengd door bedrijf';
@@ -783,6 +799,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     document.querySelectorAll('input, textarea').forEach(el => { if (el.type === 'checkbox') el.checked = false; else el.value = ''; });
     $('scan-groups').classList.remove('hide-done'); showBusy(null); alertBox(''); $('r-msg').hidden = true;
     currentGroups = []; $('scan').hidden = true; $('letter-box').hidden = true;
+    $('mail-letter').href = '#'; $('mail-letter').onclick = null; // hier stond de hele brief in
     $('b-out').hidden = true; $('b-letters').replaceChildren(); bMsg(''); openCats.clear();
     render(); renderB(); confirmWipe.armed = false;
     $('wipe-all').textContent = 'Alles is gewist ✓';
@@ -797,6 +814,9 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
     // Een tweede klik zou hetzelfde verzoek dubbel in het overzicht zetten
     $('track-letter').disabled = true; $('track-letter').textContent = 'In je overzicht ✓';
   });
+  // Stond de pagina nog open van gisteren, of is er in een ander tabblad iets veranderd? Dan klopt het overzicht weer als je kijkt
+  document.querySelector('[data-step=volg]').addEventListener('click', render);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   render();
   renderB();
 })();

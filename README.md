@@ -21,7 +21,7 @@ Door de vele datalekken en hacks liggen persoonsgegevens steeds vaker op straat.
    - klik op *Verstuurd* en het verzoek komt in je overzicht
 3. **Check datalekken** – verwijst naar Have I Been Pwned en geeft concrete stappen als je in een lek zit.
 4. **Schrijf je verzoek** – genereert een AVG-brief voor inzage (art. 15) en/of verwijdering (art. 17), klaar om te kopiëren of te mailen.
-5. **Volg je verzoeken** – houdt bij wanneer je iets hebt verstuurd en markeert verzoeken waarvan de wettelijke termijn is verlopen: één maand, of drie als het bedrijf de termijn heeft verlengd. Eindigt de termijn in het weekend, dan telt de maandag erna.
+5. **Volg je verzoeken** – houdt bij wanneer je iets hebt verstuurd en markeert verzoeken waarvan de wettelijke termijn is verlopen: één maand, of drie als het bedrijf de termijn heeft verlengd. Eindigt de termijn in het weekend of op een Nederlandse feestdag, dan telt de eerste werkdag erna.
 
 ## Privacy en beveiliging
 - Geen server, geen database, geen tracking, geen cookies.

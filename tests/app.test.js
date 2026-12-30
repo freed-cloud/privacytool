@@ -398,3 +398,41 @@ test('stap 4: hetzelfde verzoek komt niet dubbel in het overzicht, en een oud ve
   await page.selectOption('#r-type', 'access'); await page.click('#make-letter');
   assert.equal(await page.locator('#r-msg').isVisible(), false);
 });
+
+test('termijn: eindigt hij op een feestdag, dan telt de eerste werkdag erna', async () => {
+  const nu = '2026-12-01T12:00:00+01:00';
+  const gevallen = {
+    '2026-12-01': '4-1-2027',  // Nieuwjaarsdag op vrijdag, daarna weekend
+    '2026-11-25': '28-12-2026', // eerste kerstdag op vrijdag, tweede op zaterdag
+    '2027-02-26': '30-3-2027', // Goede Vrijdag 26 maart, tot en met tweede paasdag
+    '2027-03-27': '28-4-2027', // Koningsdag
+    '2027-04-05': '7-5-2027',  // Bevrijdingsdag op woensdag, daarna Hemelvaart
+    '2027-04-17': '18-5-2027', // tweede pinksterdag
+    '2027-01-06': '8-2-2027'   // gewoon weekend
+  };
+  for (const [dag, uiterlijk] of Object.entries(gevallen)) assert.equal(await volgRij(dag + 'T12:00:00+01:00', nu), uiterlijk, dag);
+  assert.equal(await volgRij('2026-12-01T12:00:00+01:00', '2027-01-04T20:00:00+01:00'), '4-1-2027');
+  assert.equal(await volgRij('2026-12-01T12:00:00+01:00', '2027-01-05T08:00:00+01:00'), '4-1-2027 (verlopen)');
+});
+
+test('stap 5 is bijgewerkt als de pagina open bleef staan of een ander tabblad iets toevoegde', async () => {
+  await volgRij('2027-03-09T09:00:00+01:00', '2027-04-09T20:00:00+02:00');
+  await page.clock.setFixedTime(new Date('2027-04-10T08:00:00+02:00'));
+  await page.click('[data-step=volg]');
+  assert.equal(await page.locator('#tracker td').nth(3).textContent(), '9-4-2027 (verlopen)');
+  const ander = await ctx.newPage();
+  await ander.goto(base);
+  await ander.click('[data-step=brief]'); await ander.fill('#r-company', 'Nieuw');
+  await ander.click('#make-letter'); await ander.click('#track-letter');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(await page.locator('#tracker tr').count(), 2);
+});
+
+test('alles wissen: je brief blijft niet achter in de mailknop', async () => {
+  await page.click('[data-step=brief]');
+  await page.fill('#r-company', 'Voorbeeld'); await page.fill('#r-name', 'Piet Testnaam'); await page.fill('#r-email', 'jan@voorbeeld.nl');
+  await page.click('#make-letter');
+  assert.ok((await page.content()).includes('Testnaam'));
+  await page.click('#wipe-all'); await page.click('#wipe-all');
+  assert.ok(!(await page.content()).includes('Testnaam'));
+});
