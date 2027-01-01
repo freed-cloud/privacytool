@@ -22,7 +22,7 @@ Vergeet Mij werkt met persoonsgegevens. Daarom is de tool zo gebouwd dat er zo m
 Alleen in de `localStorage` van je eigen browser:
 - de status van je zoekopdrachten (geopend, Niets of Gevonden) en de website die je bij Gevonden invult. De zoekopdracht zelf wordt niet bewaard, alleen een code die eruit is berekend met een willekeurig getal per browser
 - welke bedrijven je in stap 2 hebt aangevinkt, en bedrijfsnamen die je zelf hebt toegevoegd
-- je lijst met verstuurde verzoeken (bedrijf, soort verzoek, datum en status)
+- je lijst met verstuurde verzoeken (bedrijf, soort verzoek, datum, status en hoe lang de termijn stilstond)
 
 Je naam, e-mailadres en telefoonnummer worden niet bewaard, en de brieven zelf ook niet. Ze staan wel in de adressen van de zoeklinks die je in stap 1 opent, en die komen in de geschiedenis van je browser. Gebruik eventueel een privévenster. De links naar privacypagina's in stap 2 bevatten alleen de website of naam van het bedrijf, geen gegevens over jou.
 

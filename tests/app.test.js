@@ -436,3 +436,45 @@ test('alles wissen: je brief blijft niet achter in de mailknop', async () => {
   await page.click('#wipe-all'); await page.click('#wipe-all');
   assert.ok(!(await page.content()).includes('Testnaam'));
 });
+
+test('wacht het bedrijf op bewijs, dan staat de termijn stil en komen die dagen erbij', async () => {
+  const kies = s => page.locator('#tracker select').selectOption(s);
+  const uiterlijk = () => page.locator('#tracker td').nth(3).textContent();
+  const klok = d => page.clock.setFixedTime(new Date(d));
+  const STIL = 'Bedrijf wacht op mij', WACHT = 'Wacht op antwoord';
+  await volgRij('2027-03-01T12:00:00+01:00', '2027-03-10T22:00:00+01:00');
+  await page.click('[data-step=volg]');
+  await kies(STIL);
+  assert.equal(await uiterlijk(), 'Staat stil');
+  await klok('2027-05-20T08:00:00+02:00'); await page.click('[data-step=volg]');
+  assert.equal(await uiterlijk(), 'Staat stil'); // ook na de gewone termijn niet verlopen
+  await klok('2027-03-30T08:00:00+02:00'); // 20 dagen, over de zomertijd heen
+  await kies(WACHT);
+  assert.equal(await uiterlijk(), '21-4-2027');
+  await kies(STIL); await kies(WACHT); // verkeerde klik verandert niets
+  assert.equal(await uiterlijk(), '21-4-2027');
+  await klok('2027-04-22T08:00:00+02:00'); await page.reload(); await page.click('[data-step=volg]');
+  assert.equal(await uiterlijk(), '21-4-2027 (verlopen)');
+  await kies(STIL); // pas na de termijn om bewijs vragen maakt het niet goed
+  assert.equal(await uiterlijk(), '21-4-2027 (verlopen)');
+  await klok('2027-05-22T08:00:00+02:00'); await kies(WACHT);
+  assert.equal(await uiterlijk(), '21-4-2027 (verlopen)');
+});
+
+test('stilgezet tijdens een verlenging: de termijn van drie maanden blijft gelden', async () => {
+  await volgRij('2027-03-01T12:00:00+01:00', '2027-03-20T12:00:00+01:00');
+  await page.click('[data-step=volg]');
+  await page.locator('#tracker select').selectOption('Verlengd door bedrijf');
+  await page.locator('#tracker select').selectOption('Bedrijf wacht op mij');
+  assert.equal(await page.locator('#tracker td').nth(3).textContent(), 'Staat stil');
+  await page.clock.setFixedTime(new Date('2027-03-30T12:00:00+02:00'));
+  await page.locator('#tracker select').selectOption('Verlengd door bedrijf');
+  assert.equal(await page.locator('#tracker td').nth(3).textContent(), '11-6-2027');
+});
+
+test('de scan zoekt niet meer op bedrijvengidsen die niet meer bestaan', async () => {
+  await scan({ 's-first': 'Jan', 's-last': 'Berg' });
+  const l = await labels();
+  assert.ok(l.some(x => x.includes('nederlandinbedrijf.nl')));
+  assert.ok(!l.some(x => /opencompanies|bedrijvenbase/.test(x)));
+});

@@ -138,7 +138,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
 
   // Nederlandse sites die persoonsgegevens publiceren of verzamelen
   const NL_PEOPLE = ['locatefamily.com', 'oozo.nl', 'drimble.nl', 'gevonden.cc', 'detelefoongids.nl', 'telefoonboek.nl'];
-  const NL_COMPANY = ['opencompanies.nl', 'bedrijvenbase.nl', 'nederlandinbedrijf.nl', 'cylex-bedrijvengids.nl', 'cylex.nl', 'kvk.nl'];
+  const NL_COMPANY = ['nederlandinbedrijf.nl', 'cylex-bedrijvengids.nl', 'cylex.nl', 'kvk.nl'];
   const SOCIAL = ['linkedin.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitter.com', 'youtube.com', 'reddit.com', 'pinterest.com', 'github.com', 'twitch.tv'];
   const PROFILE_URLS = {
     Instagram: u => `https://www.instagram.com/${u}/`,
@@ -514,9 +514,10 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   // Een maand later (of drie bij een verlenging), uiterlijk aan het eind van die dag. Bestaat de dag niet (31 januari),
   // dan de laatste dag van de maand. Valt die in het weekend of op een feestdag, dan telt de eerste werkdag erna
   // (EDPB-richtsnoeren 01/2022, punt 161, en Verordening 1182/71, artikel 3 lid 4).
-  function dueDate(sent, months) {
+  // Stond de termijn stil, dan komen die dagen erbij (punt 159).
+  function dueDate(sent, months, extra) {
     const last = new Date(sent.getFullYear(), sent.getMonth() + months + 1, 0).getDate();
-    const due = new Date(sent.getFullYear(), sent.getMonth() + months, Math.min(sent.getDate(), last), 23, 59, 59);
+    const due = new Date(sent.getFullYear(), sent.getMonth() + months, Math.min(sent.getDate(), last) + (extra || 0), 23, 59, 59);
     while (!isWorkday(due)) due.setDate(due.getDate() + 1);
     return due;
   }
@@ -539,7 +540,24 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
   }
 
   const EXTENDED = 'Verlengd door bedrijf';
-  const STATUSES = ['Wacht op antwoord', EXTENDED, 'Afgerond', 'Geweigerd', 'Klacht ingediend'];
+  const PAUSED = 'Bedrijf wacht op mij';
+  const STATUSES = ['Wacht op antwoord', EXTENDED, PAUSED, 'Afgerond', 'Geweigerd', 'Klacht ingediend'];
+  // Hele dagen, los van het uur en van zomertijd
+  const daysBetween = (a, b) => Math.max(0, Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5));
+  const isPaused = r => r.status === PAUSED && !isNaN(new Date(r.paused || ''));
+  const dueOf = r => dueDate(new Date(r.sent), r.status === EXTENDED || (r.status === PAUSED && r.months === 3) ? 3 : 1,
+    Number.isInteger(r.pausedDays) && r.pausedDays > 0 ? Math.min(r.pausedDays, 3650) : 0);
+  function setTracked(r, status) {
+    const now = new Date();
+    if (isPaused(r)) r.pausedDays = (Number.isInteger(r.pausedDays) ? r.pausedDays : 0) + daysBetween(new Date(r.paused), now);
+    delete r.paused;
+    if (status === PAUSED) {
+      // Vraagt een bedrijf pas na de termijn om bewijs, dan blijft het te laat
+      if (now <= dueOf(r)) r.paused = now.toISOString();
+      r.months = r.status === EXTENDED ? 3 : 1;
+    } else delete r.months;
+    r.status = status;
+  }
   const cell = (tr, text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
 
   function render(){
@@ -553,13 +571,13 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
       const sent = new Date(r.sent);
       if (isNaN(sent)) return; // beschadigde invoer overslaan
       const status = STATUSES.includes(r.status) ? r.status : STATUSES[0];
-      const due = dueDate(sent, status === EXTENDED ? 3 : 1);
-      const late = (status === STATUSES[0] || status === EXTENDED) && now > due;
+      const due = dueOf({ ...r, status }), paused = isPaused(r);
+      const late = (status === STATUSES[0] || status === EXTENDED || status === PAUSED) && !paused && now > due;
       const tr = document.createElement('tr');
       cell(tr, String(r.company || 'Onbekend bedrijf').slice(0, 200));
       cell(tr, typeLabel[r.type] || 'Onbekend');
       cell(tr, sent.toLocaleDateString('nl-NL'));
-      cell(tr, due.toLocaleDateString('nl-NL') + (late ? ' (verlopen)' : ''), late ? 'late' : '');
+      cell(tr, paused ? 'Staat stil' : due.toLocaleDateString('nl-NL') + (late ? ' (verlopen)' : ''), late ? 'late' : '');
       const sel = document.createElement('select');
       STATUSES.forEach(s => { const o = document.createElement('option'); o.textContent = s; sel.appendChild(o); });
       sel.value = status;
@@ -570,7 +588,7 @@ if (window.top !== window.self) { document.documentElement.hidden = true; try { 
         if (at >= 0) { fn(l, at); save(l); }
         render();
       };
-      sel.addEventListener('change', () => change((l, at) => { l[at].status = sel.value; }));
+      sel.addEventListener('change', () => change((l, at) => { setTracked(l[at], sel.value); }));
       const tdSel = document.createElement('td'); tdSel.appendChild(sel); tr.appendChild(tdSel);
       const del = document.createElement('button'); del.className = 'btn secondary nomargin'; del.textContent = 'Wis';
       twoClicks(del, () => change((l, at) => l.splice(at, 1)));

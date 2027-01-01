@@ -25,16 +25,18 @@ Bovenste open taak eerst. Afgevinkt = klaar en in een pull request.
 - [x] Bedrijvenlijst nagezocht op gestopte en hernoemde bedrijven (25 december 2026). Relatieplanet eruit (gestopt op 1 juli 2021), Budget Energie heet nu Budget Thuis, Caiway hoort nu bij DELTA (delta.nl), Anderzorg en ZEKUR vermeld bij Menzis en Univé.
 - [x] Personenzoekers en bedrijvengidsen nagezocht: nummerzoeker.nl geeft geen enkel resultaat in de zoekmachine, vervangen door telefoonboek.nl. cylex.nl toegevoegd.
 - [x] Maillink langer dan ongeveer 2000 tekens doet op Windows niets. Een lange brief gaat nu naar het klembord, met uitleg.
-- [ ] De websites zelf openen: is alleen via zoekresultaten nagekeken, niet per bedrijf. Bedrijven die niet los zijn nagezocht staan in het pull request.
+- [x] Scan: opencompanies.nl (foutpagina 404) en bedrijvenbase.nl (nu een blog, bedrijfspagina's weg) gaven alleen nog dode resultaten en zijn eruit (1 januari 2027, in Chrome geopend). Geen vervanger gevonden: bedrijvenregister.nl ging ook niet open (naam niet gevonden).
+- [ ] gevonden.cc laadde op 1 januari 2027 niet, ook niet bij een nieuwe poging. Nog een keer proberen; blijft hij weg, dan uit de scan en uit `bedrijven.js`.
+- [ ] De websites zelf openen: op 1 januari 2027 zijn 28 bedrijven en de personenzoekers geopend (telecom, energie, reizen, werk en meer; lijst in het pull request). De rest nog niet. hinge.co mag de agent niet openen. oozo.nl toont eerst een browsercontrole.
 - [x] Wis scan, Vinkjes weghalen en Wis in het overzicht vragen een tweede klik, want terughalen kan niet.
-- [ ] Link naar de Autoriteit Persoonsgegevens in stap 3 (`/themas/beveiliging/datalekken`) in een browser openen. Er is ook een pagina speciaal voor slachtoffers; op 27 december alleen het Engelse adres teruggevonden (`/en/themes/security/data-breaches/victim-of-a-data-breach`), het nieuwe Nederlandse adres nog niet. Op 28 december weigerde de site onze aanvragen, dus nog steeds niet nagekeken.
+- [x] Link naar de Autoriteit Persoonsgegevens in stap 3 geopend: werkte, maar was geschreven voor organisaties. Gaat nu naar hun pagina voor slachtoffers.
 - [ ] Maillink op Windows en telefoon met de hand proberen.
 - [x] De tests draaien nu ook op GitHub bij elk pull request.
 - [x] Feestdagen telden niet mee in de termijn: een verzoek van 1 december stond op 2 januari al op verlopen, terwijl het bedrijf tot maandag 4 januari heeft. Nu tellen de feestdagen uit de Algemene termijnenwet mee.
 - [x] Bleef de pagina open staan, dan bleef het overzicht in stap 5 op de stand van gisteren, en zag je niet wat je in een ander tabblad had toegevoegd.
 - [x] Na Wis al mijn gegevens zat de brief met je naam en e-mailadres nog in de verborgen mailknop, tot je de pagina sloot.
 - [x] KopieID-app en Mozilla Monitor bestaan nog (30 december 2026, via Rijksoverheid en Mozilla).
-- [ ] Vraagt een bedrijf om bewijs wie je bent, dan staat de termijn stil. Dat staat er nu bij, maar je kunt het niet aangeven in het overzicht.
+- [x] Vraagt een bedrijf om bewijs wie je bent, dan kan de termijn stilstaan (EDPB-richtsnoeren 01/2022, punt 159). Nieuwe status Bedrijf wacht op mij: de dagen komen bij de termijn.
 
 ## 3. Afwerking
 
