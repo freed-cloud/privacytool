@@ -20,7 +20,7 @@
 
 <main>
   <nav class="steps" aria-label="Stappen">
-    <button data-step="scan" class="active">1. Deep scan</button>
+    <button data-step="scan" class="active" aria-current="step">1. Deep scan</button>
     <button data-step="bedrijven">2. Bekende bedrijven</button>
     <button data-step="lek">3. Check datalekken</button>
     <button data-step="brief">4. Schrijf je verzoek</button>
@@ -49,16 +49,21 @@
         <div class="progress"><div id="scan-progress"></div></div>
         <div class="scan-actions">
           <button class="btn" id="open-next">Open volgende ▶</button>
-          <label class="small inline"><input type="checkbox" id="hide-done"> Verberg wat al gecontroleerd is</label>
+          <label class="small inline"><input type="checkbox" id="hide-done"> Verberg waar je niets hebt gevonden</label>
           <button class="btn secondary" id="export-scan">Download overzicht</button>
           <button class="btn secondary" id="reset-scan">Wis scan</button>
         </div>
+        <div id="scan-now" class="scan-now" hidden>
+          <span>Geopend: <strong id="scan-now-label"></strong></span>
+          <span class="st"><button type="button" id="now-none">Niets</button><button type="button" id="now-found">Gevonden</button></span>
+        </div>
+        <p id="scan-note" class="note" role="status" hidden></p>
         <p class="small">Werkwijze: klik op een zoekopdracht (of op <em>Open volgende</em>), bekijk de resultaten en markeer dan <em>Niets</em> of <em>Gevonden</em>. Bij <em>Gevonden</em> vul je de website in en maak je meteen een verwijderverzoek.</p>
       </div>
       <div id="scan-groups"></div>
     </div>
 
-    <div class="note">Tip: Google kan zoekresultaten met je adres, telefoonnummer of e-mailadres verbergen via <a href="https://goo.gle/resultsaboutyou" target="_blank" rel="noopener noreferrer">Resultaten over jou</a> (nog niet in elk land beschikbaar). Let op: dan verdwijnt alleen het zoekresultaat. De gegevens blijven op de website zelf staan, dus stuur die website ook een verzoek (stap 4).</div>
+    <div class="note">Tip: Google kan zoekresultaten met je adres, telefoonnummer of e-mailadres verbergen via <a href="https://myactivity.google.com/results-about-you?hl=nl" target="_blank" rel="noopener noreferrer">Resultaten over jou</a> (nog niet in elk land beschikbaar). Let op: dan verdwijnt alleen het zoekresultaat. De gegevens blijven op de website zelf staan, dus stuur die website ook een verzoek (stap 4).</div>
   </section>
 
   <!-- STAP 2 -->
@@ -111,7 +116,7 @@
     <ul class="links">
       <li><a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>: vul je e-mailadres in en zie in welke bekende datalekken het voorkomt.</li>
       <li><a href="https://monitor.mozilla.org/" target="_blank" rel="noopener noreferrer">Mozilla Monitor</a>: tweede controle op datalekken, met meldingen bij nieuwe lekken.</li>
-      <li><a href="https://www.autoriteitpersoonsgegevens.nl/themas/beveiliging/datalekken" target="_blank" rel="noopener noreferrer">Autoriteit Persoonsgegevens over datalekken</a>: wat je rechten zijn als een bedrijf je gegevens lekt.</li>
+      <li><a href="https://www.autoriteitpersoonsgegevens.nl/themas/beveiliging/datalekken/slachtoffer-van-een-datalek" target="_blank" rel="noopener noreferrer">Autoriteit Persoonsgegevens: slachtoffer van een datalek</a>: wat je kunt doen per soort gegeven dat is gelekt, en wanneer je schadevergoeding kunt vragen.</li>
     </ul>
     <h3>Zit je in een lek? Doe dit meteen</h3>
     <ol>
@@ -142,12 +147,14 @@
     <input id="r-extra" placeholder="Bijv. klantnummer, gebruikersnaam of oud adres">
     <p class="small">Het e-mailadres van de privacy-afdeling staat meestal in de privacyverklaring van het bedrijf (zoek op "privacyverklaring" + bedrijfsnaam).</p>
     <button class="btn" id="make-letter">Maak brief</button>
+    <div id="r-msg" class="note warn" hidden></div>
     <div id="letter-box" hidden>
       <label for="letter">Je brief (je kunt hem nog aanpassen)</label>
       <textarea id="letter"></textarea>
       <button class="btn" id="copy-letter">Kopieer</button>
       <a class="btn secondary" id="mail-letter" href="#">Open in mailprogramma</a>
       <button class="btn secondary" id="track-letter">Zet in mijn overzicht</button>
+      <p class="small" id="mail-note" role="status" hidden></p>
       <div class="note warn">Stuur geen kopie van je identiteitsbewijs mee, tenzij het bedrijf daar echt om vraagt en je twijfelt wie je bent. Doe je het toch, maak dan je BSN en pasfoto onzichtbaar (bijv. met de KopieID-app van de Rijksoverheid).</div>
     </div>
   </section>
@@ -155,7 +162,8 @@
   <!-- STAP 5 -->
   <section class="step" id="step-volg">
     <h2>Stap 5: Volg je verzoeken</h2>
-    <p>Een bedrijf moet binnen <strong>één maand</strong> reageren. Bij complexe verzoeken mag dat met twee maanden worden verlengd, maar dan moet het bedrijf je dat binnen de eerste maand laten weten.</p>
+    <p>Een bedrijf moet binnen <strong>één maand</strong> reageren. Bij complexe verzoeken mag dat met twee maanden worden verlengd, maar dan moet het bedrijf je dat binnen de eerste maand laten weten. Kies dan <em>Verlengd door bedrijf</em> bij de status, dan schuift de datum op.</p>
+    <p class="small">Valt de laatste dag in het weekend of op een Nederlandse feestdag, dan telt de eerste werkdag erna. In andere landen kunnen andere feestdagen gelden. Vraagt een bedrijf terecht om bewijs wie je bent of om uitleg, dan kan de termijn stilstaan tot je dat hebt gestuurd. Kies op de dag dat het bedrijf erom vraagt <em>Bedrijf wacht op mij</em>, en zet de status terug op de dag dat je het hebt gestuurd. De dagen ertussen komen bij de termijn.</p>
     <table>
       <thead><tr><th>Bedrijf</th><th>Soort</th><th>Verstuurd</th><th>Uiterlijk antwoord</th><th>Status</th><th></th></tr></thead>
       <tbody id="tracker"><tr><td colspan="6" class="small">Nog geen verzoeken. Maak ze in stap 2 of 4.</td></tr></tbody>
